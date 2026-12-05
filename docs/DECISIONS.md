@@ -81,3 +81,15 @@ dialog lays out its own lines.
 through every screen for one implementation and one fake. **Alternatives**: `async fn` in
 the trait with generics; the `async-trait` crate (a dependency for what one type alias
 does). **Cost**: one allocation per call, next to a D-Bus round trip.
+
+### The loop wakes on one Events port; actions take the network
+
+**Decision**: `ui::run` waits on `ui::events::Events`, which yields one `Wake` (a tick, a
+state change, the scan timer, a key, a paste, a failure); the real one is a `tokio::select!`
+over the timers and the input thread (`app::events`). The screen holds no client: its
+actions take `Option<&dyn Network>`. **Why**: the loop and every action are tested with
+`ScriptedEvents` and `FakeNetwork`, no terminal or bus; the screen stays state.
+**Alternatives**: one port per source (the loop would re-implement the select for tests);
+the screen returning requests for the loop to run (pavuc, abar), a rewrite of every
+action's error handling for no change on screen. **Cost**: an action's code reads the
+network it is handed rather than its own.

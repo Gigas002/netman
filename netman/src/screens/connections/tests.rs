@@ -4,7 +4,8 @@ use libnetman::connection::{
 };
 
 use super::{
-    Action, App, EditorFieldId, ListItem, build_list_items, editor_fields_for, is_inflight_status,
+    Action, ConnectionsScreen as App, EditorFieldId, ListItem, build_list_items,
+    editor::editor_fields_for, is_inflight_status,
 };
 
 fn wifi(ssid: &str, strength: u8, active: bool) -> Connection {
@@ -191,30 +192,11 @@ fn build_list_items_includes_mobile_section() {
 // ── App behavior ──────────────────────────────────────────────────────────────
 
 /// An `App` showing `connections`, as if NetworkManager had returned them.
-fn app_with(connections: Vec<Connection>) -> super::App {
-    super::App {
-        items: build_list_items(connections),
-        selected: 0,
-        show_detail: true,
-        nm_state: NmState::ConnectedGlobal,
-        networking_enabled: true,
-        wireless_enabled: true,
-        demo_mode: false,
-        show_help: false,
-        status_message: None,
-        password_prompt: None,
-        hidden_network_prompt: None,
-        connection_editor: None,
-        add_connection_menu: None,
-        vpn_add_menu: None,
-        vpn_import_prompt: None,
-        delete_confirm_prompt: None,
-        scan_pending: None,
-        #[cfg(feature = "mobile")]
-        pin_unlock_prompt: None,
-        nm: None,
-        state_watcher: super::StateChangeWaiter::new(None),
-    }
+fn app_with(connections: Vec<Connection>) -> App {
+    let mut screen = App::live(true);
+    screen.nm_state = NmState::ConnectedGlobal;
+    screen.items = build_list_items(connections);
+    screen
 }
 
 fn visible(ssid: &str, strength: u8, security: WifiSecurity) -> Connection {
@@ -316,26 +298,6 @@ fn auto_scan_only_with_nm_and_wifi_on() {
 }
 
 #[test]
-fn auto_scan_timer_follows_settings() {
-    let mut settings = crate::settings::Settings::default();
-    assert!(settings.auto_scan);
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
-        .unwrap();
-    let _guard = runtime.enter();
-    assert_eq!(
-        super::auto_scan_timer(&settings).map(|t| t.period()),
-        Some(std::time::Duration::from_secs(30))
-    );
-    settings.scan_interval = 0;
-    assert!(super::auto_scan_timer(&settings).is_none());
-    settings.scan_interval = 30;
-    settings.auto_scan = false;
-    assert!(super::auto_scan_timer(&settings).is_none());
-}
-
-#[test]
 fn pasted_text_loses_newlines_and_control_characters() {
     use ratatui::crossterm::event::{KeyCode, KeyModifiers};
     let mut app = app_with(vec![visible("Cafe", 70, WifiSecurity::Wpa2)]);
@@ -376,7 +338,7 @@ fn vpn_menu_in_demo_mode_offers_a_sample_plugin() {
 
 fn hidden_prompt_app() -> App {
     let mut app = app_with(vec![]);
-    app.hidden_network_prompt = Some(crate::app::HiddenNetworkPrompt::new());
+    app.hidden_network_prompt = Some(crate::screens::connections::HiddenNetworkPrompt::new());
     app
 }
 
@@ -450,7 +412,7 @@ fn hidden_owe_network_skips_the_password() {
     press(&mut app, KeyCode::Tab);
     assert_eq!(
         app.hidden_network_prompt.as_ref().unwrap().focused,
-        crate::app::HiddenPromptField::Ssid
+        crate::screens::connections::HiddenPromptField::Ssid
     );
 
     assert!(matches!(
@@ -479,7 +441,10 @@ fn hidden_wpa2_without_a_password_is_refused() {
             .unwrap()
             .contains("needs a password")
     );
-    assert_eq!(prompt.focused, crate::app::HiddenPromptField::Password);
+    assert_eq!(
+        prompt.focused,
+        crate::screens::connections::HiddenPromptField::Password
+    );
 }
 
 // ── Actions through the Network port ─────────────────────────────────────────
@@ -489,8 +454,7 @@ use crate::testing::{FakeNetwork, block_on};
 /// An app on `fake`, showing its connections, refreshed from it once.
 fn live(fake: &FakeNetwork) -> App {
     let mut app = app_with(fake.0.lock().unwrap().connections.clone());
-    app.nm = Some(Box::new(fake.clone()));
-    block_on(app.refresh()).unwrap();
+    block_on(app.refresh(Some(fake))).unwrap();
     app
 }
 
@@ -505,10 +469,10 @@ fn select(app: &mut App, id: &str) {
     panic!("{id} is not in the list");
 }
 
-fn run(app: &mut App, keys: &[ratatui::crossterm::event::KeyCode]) {
+fn run(app: &mut App, fake: &FakeNetwork, keys: &[ratatui::crossterm::event::KeyCode]) {
     for key in keys {
         let action = press(app, *key);
-        block_on(app.perform(action));
+        block_on(app.perform(Some(fake), action));
     }
 }
 
@@ -536,9 +500,9 @@ fn enter_and_d_activate_and_deactivate_the_selection() {
     let mut app = live(&fake);
 
     select(&mut app, "Wired");
-    run(&mut app, &[KeyCode::Enter]);
+    run(&mut app, &fake, &[KeyCode::Enter]);
     select(&mut app, "Home");
-    run(&mut app, &[KeyCode::Char('d')]);
+    run(&mut app, &fake, &[KeyCode::Char('d')]);
 
     assert_eq!(
         fake.calls(),
@@ -552,7 +516,7 @@ fn toggling_wifi_asks_the_network_and_says_so() {
     let fake = FakeNetwork::default();
     let mut app = live(&fake);
 
-    run(&mut app, &[KeyCode::Char('w')]);
+    run(&mut app, &fake, &[KeyCode::Char('w')]);
 
     assert_eq!(fake.calls(), ["wireless false"]);
     assert!(!app.wireless_enabled);
@@ -566,7 +530,7 @@ fn a_refused_toggle_reports_the_error() {
     fake.0.lock().unwrap().refuse = Some("not allowed".into());
     let mut app = live(&fake);
 
-    run(&mut app, &[KeyCode::Char('n')]);
+    run(&mut app, &fake, &[KeyCode::Char('n')]);
 
     assert!(app.networking_enabled, "unchanged when refused");
     assert_eq!(
@@ -581,12 +545,12 @@ fn a_scan_waits_for_last_scan_to_move() {
     let fake = FakeNetwork::default();
     let mut app = live(&fake);
 
-    run(&mut app, &[KeyCode::Char('r')]);
+    run(&mut app, &fake, &[KeyCode::Char('r')]);
     assert_eq!(fake.calls(), ["scan"]);
     assert_eq!(app.scan_pending, Some(100));
 
     fake.0.lock().unwrap().last_scan = 200;
-    block_on(app.refresh()).unwrap();
+    block_on(app.refresh(Some(&fake))).unwrap();
     assert_eq!(app.scan_pending, None);
 }
 
@@ -599,9 +563,9 @@ fn deleting_asks_first_then_deletes() {
     select(&mut app, "Wired");
     let uuid = app.selected_conn().unwrap().uuid.clone();
 
-    run(&mut app, &[KeyCode::Char('D')]);
+    run(&mut app, &fake, &[KeyCode::Char('D')]);
     assert!(fake.calls().is_empty(), "nothing before the confirmation");
-    run(&mut app, &[KeyCode::Enter]);
+    run(&mut app, &fake, &[KeyCode::Enter]);
 
     assert_eq!(fake.calls(), [format!("delete {uuid}")]);
     assert!(app.delete_confirm_prompt.is_none());
@@ -628,9 +592,9 @@ fn editing_reads_the_profile_and_saves_it_back() {
     select(&mut app, "Wired");
     let uuid = app.selected_conn().unwrap().uuid.clone();
 
-    run(&mut app, &[KeyCode::Char('e')]);
+    run(&mut app, &fake, &[KeyCode::Char('e')]);
     assert!(app.connection_editor.is_some());
-    run(&mut app, &[KeyCode::Enter]);
+    run(&mut app, &fake, &[KeyCode::Enter]);
 
     assert_eq!(fake.calls(), [format!("update {uuid}")]);
 }
@@ -643,7 +607,7 @@ fn an_unreadable_profile_is_reported() {
     let mut app = live(&fake);
     select(&mut app, "Wired");
 
-    run(&mut app, &[KeyCode::Char('e')]);
+    run(&mut app, &fake, &[KeyCode::Char('e')]);
 
     assert!(app.connection_editor.is_none());
     assert!(

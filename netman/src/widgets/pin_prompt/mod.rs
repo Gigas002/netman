@@ -6,17 +6,13 @@ use netman_tui_ui::{
     atoms::{field, hints},
     molecules::dialog::Dialog,
 };
-use ratatui::{
-    Frame,
-    layout::Rect,
-    text::{Line, Span},
-};
+use ratatui::text::{Line, Span};
 
-use crate::app::PinUnlockPrompt;
+use crate::screens::connections::PinUnlockPrompt;
 
-/// Render the SIM PIN unlock overlay when active.
-pub fn render(frame: &mut Frame, area: Rect, prompt: &PinUnlockPrompt) {
-    let width = 54u16.min(area.width.saturating_sub(4));
+/// The SIM PIN unlock overlay, for a screen `screen_width` columns wide.
+pub fn props(prompt: &PinUnlockPrompt, screen_width: u16) -> Dialog<'static> {
+    let width = 54u16.min(screen_width.saturating_sub(4));
     let mut lines = vec![
         field::labelled("Modem: ", Span::raw(prompt.label.clone())),
         Line::raw(""),
@@ -29,5 +25,8 @@ pub fn render(frame: &mut Frame, area: Rect, prompt: &PinUnlockPrompt) {
     }
     lines.push(Line::raw(""));
     lines.push(hints::key_hints(&[("Enter", "unlock"), ("Esc", "cancel")]));
-    frame.render_widget(Dialog::new("Unlock SIM", 54, 11, lines), area);
+    Dialog::new("Unlock SIM", 54, 11, lines)
 }
+
+#[cfg(test)]
+mod tests;

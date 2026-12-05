@@ -6,17 +6,13 @@ use netman_tui_ui::{
     atoms::{field, hints},
     molecules::dialog::Dialog,
 };
-use ratatui::{
-    Frame,
-    layout::Rect,
-    text::{Line, Span},
-};
+use ratatui::text::{Line, Span};
 
-use crate::app::PasswordPrompt;
+use crate::screens::connections::PasswordPrompt;
 
-/// Render the password prompt overlay when active.
-pub fn render(frame: &mut Frame, area: Rect, prompt: &PasswordPrompt) {
-    let width = 54u16.min(area.width.saturating_sub(4));
+/// The password prompt overlay, for a screen `screen_width` columns wide.
+pub fn props(prompt: &PasswordPrompt, screen_width: u16) -> Dialog<'static> {
+    let width = 54u16.min(screen_width.saturating_sub(4));
     let mut lines = vec![
         field::labelled("Network: ", Span::raw(prompt.ssid.clone())),
         field::labelled("Security: ", Span::raw(prompt.security.label())),
@@ -34,5 +30,8 @@ pub fn render(frame: &mut Frame, area: Rect, prompt: &PasswordPrompt) {
         ("Esc", "cancel"),
         ("Ctrl-H", "show/hide"),
     ]));
-    frame.render_widget(Dialog::new("Connect to Wi-Fi", 54, 11, lines), area);
+    Dialog::new("Connect to Wi-Fi", 54, 11, lines)
 }
+
+#[cfg(test)]
+mod tests;

@@ -7,16 +7,12 @@ use netman_tui_ui::{
     molecules::dialog::{Dialog, Tone},
     tokens::theme,
 };
-use ratatui::{
-    Frame,
-    layout::Rect,
-    text::{Line, Span},
-};
+use ratatui::text::{Line, Span};
 
-use crate::app::DeleteConfirmPrompt;
+use crate::screens::connections::DeleteConfirmPrompt;
 
-/// Render the delete-confirmation overlay when active.
-pub fn render(frame: &mut Frame, area: Rect, prompt: &DeleteConfirmPrompt) {
+/// The delete-confirmation overlay.
+pub fn props(prompt: &DeleteConfirmPrompt) -> Dialog<'static> {
     let mut lines = vec![
         Line::raw(""),
         Line::from(vec![
@@ -35,5 +31,8 @@ pub fn render(frame: &mut Frame, area: Rect, prompt: &DeleteConfirmPrompt) {
     lines.push(hints::key_hints(&[("Enter", "delete"), ("Esc", "cancel")]));
     let mut dialog = Dialog::new("Confirm delete", 54, 11, lines);
     dialog.tone = Tone::Warn;
-    frame.render_widget(dialog, area);
+    dialog
 }
+
+#[cfg(test)]
+mod tests;

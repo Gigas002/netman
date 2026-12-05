@@ -2,14 +2,12 @@
 
 //! Add-connection type picker (Wi-Fi / Ethernet / VPN).
 
+use crate::screens::connections::{AddConnectionMenu, NewConnectionKind};
 use netman_tui_ui::molecules::menu::Menu;
-use ratatui::{Frame, layout::Rect};
 
-use crate::app::{AddConnectionMenu, NewConnectionKind};
-
-/// Render the add-connection type menu when active.
-pub fn render(frame: &mut Frame, area: Rect, menu: &AddConnectionMenu) {
-    let menu = Menu {
+/// The add-connection type menu.
+pub fn props(menu: &AddConnectionMenu) -> Menu<'static> {
+    Menu {
         title: "Add connection",
         prompt: "Choose connection type:",
         entries: NewConnectionKind::all()
@@ -22,6 +20,8 @@ pub fn render(frame: &mut Frame, area: Rect, menu: &AddConnectionMenu) {
             &[("Esc", "cancel")],
         ],
         width: 44,
-    };
-    frame.render_widget(menu, area);
+    }
 }
+
+#[cfg(test)]
+mod tests;

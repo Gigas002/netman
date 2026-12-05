@@ -3,41 +3,40 @@
 //! Status bar — one-line summary rendered below the main body.
 
 use ratatui::{
-    Frame,
-    layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
 };
 
 use libnetman::connection::{ConnectionStatus, NmState};
 
 use netman_tui_ui::tokens::theme;
 
-use crate::app::App;
+use crate::screens::connections::ConnectionsScreen;
 
-/// Render the status bar into `area`.
-pub fn render(frame: &mut Frame, area: Rect, app: &App) {
-    let line = if let Some(msg) = &app.status_message {
+#[cfg(test)]
+mod tests;
+
+/// What the status bar shows: `screen`'s status message, or NetworkManager's state and
+/// the active connection.
+pub fn props(screen: &ConnectionsScreen) -> Line<'static> {
+    if let Some(msg) = &screen.status_message {
         Line::from(Span::styled(
             format!(" {msg}"),
             Style::default().fg(theme::WARN),
         ))
     } else {
-        build_status_line(app)
-    };
-
-    frame.render_widget(Paragraph::new(line), area);
+        build_status_line(screen)
+    }
 }
 
-fn build_status_line(app: &App) -> Line<'static> {
-    let state_color = if app.nm_state.is_connected() {
+fn build_status_line(screen: &ConnectionsScreen) -> Line<'static> {
+    let state_color = if screen.nm_state.is_connected() {
         theme::ACTIVE
     } else {
         theme::WARN
     };
 
-    let indicator = match app.nm_state {
+    let indicator = match screen.nm_state {
         NmState::ConnectedGlobal | NmState::ConnectedSite | NmState::ConnectedLocal => '●',
         NmState::Connecting => '◌',
         NmState::Disconnected | NmState::Disconnecting => '○',
@@ -54,13 +53,13 @@ fn build_status_line(app: &App) -> Line<'static> {
         ),
         Span::raw(" "),
         Span::styled(
-            app.nm_state.label().to_owned(),
+            screen.nm_state.label().to_owned(),
             Style::default().fg(state_color),
         ),
     ];
 
     // Append active connection summary.
-    let active = app
+    let active = screen
         .items
         .iter()
         .filter_map(|i| i.as_connection())
@@ -86,7 +85,7 @@ fn build_status_line(app: &App) -> Line<'static> {
         }
     }
 
-    if !app.networking_enabled {
+    if !screen.networking_enabled {
         spans.push(Span::styled("  ─  ", Style::default().fg(theme::DIM)));
         spans.push(Span::styled(
             "Net: off",
@@ -95,7 +94,7 @@ fn build_status_line(app: &App) -> Line<'static> {
                 .add_modifier(Modifier::BOLD),
         ));
     }
-    if !app.wireless_enabled {
+    if !screen.wireless_enabled {
         spans.push(Span::styled("  ", Style::default()));
         spans.push(Span::styled(
             "Wi-Fi: off",

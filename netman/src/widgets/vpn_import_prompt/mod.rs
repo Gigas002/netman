@@ -7,17 +7,13 @@ use netman_tui_ui::{
     molecules::dialog::Dialog,
     tokens::theme,
 };
-use ratatui::{
-    Frame,
-    layout::Rect,
-    text::{Line, Span},
-};
+use ratatui::text::{Line, Span};
 
-use crate::app::VpnImportPrompt;
+use crate::screens::connections::VpnImportPrompt;
 
-/// Render the VPN import overlay when active.
-pub fn render(frame: &mut Frame, area: Rect, prompt: &VpnImportPrompt) {
-    let width = 58u16.min(area.width.saturating_sub(4));
+/// The VPN import overlay, for a screen `screen_width` columns wide.
+pub fn props(prompt: &VpnImportPrompt, screen_width: u16) -> Dialog<'static> {
+    let width = 58u16.min(screen_width.saturating_sub(4));
     let plugin = prompt
         .plugins
         .get(prompt.selected_plugin)
@@ -44,5 +40,8 @@ pub fn render(frame: &mut Frame, area: Rect, prompt: &VpnImportPrompt) {
         ("Space", "toggle activate"),
         ("Esc", "cancel"),
     ]));
-    frame.render_widget(Dialog::new("Import VPN", 58, 14, lines), area);
+    Dialog::new("Import VPN", 58, 14, lines)
 }
+
+#[cfg(test)]
+mod tests;

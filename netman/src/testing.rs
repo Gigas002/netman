@@ -5,6 +5,8 @@
 use std::sync::{Arc, Mutex};
 
 use libnetman::Error;
+
+use crate::ui::events::{Events, Waiting, Wake};
 use libnetman::connection::{Connection, ConnectionProfile, NmState, WifiSecurity};
 use libnetman::network::{Call, Network};
 
@@ -166,4 +168,25 @@ pub fn block_on<F: std::future::Future>(future: F) -> F::Output {
         .build()
         .expect("a test runtime")
         .block_on(future)
+}
+
+/// Wake-ups from a script, in order; `Failed` once it runs out, so a loop never hangs.
+#[derive(Debug, Default)]
+pub struct ScriptedEvents(pub std::collections::VecDeque<Wake>);
+
+impl ScriptedEvents {
+    /// The wake-ups `wakes`, in order.
+    pub fn new(wakes: impl IntoIterator<Item = Wake>) -> Self {
+        Self(wakes.into_iter().collect())
+    }
+}
+
+impl Events for ScriptedEvents {
+    fn next(&mut self) -> Waiting<'_> {
+        let wake = self
+            .0
+            .pop_front()
+            .unwrap_or_else(|| Wake::Failed("script over".into()));
+        Box::pin(async move { wake })
+    }
 }

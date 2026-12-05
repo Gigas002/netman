@@ -3,104 +3,145 @@
 //! Connection list widget — the primary navigation surface.
 
 use ratatui::{
-    Frame,
+    buffer::Buffer,
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, List, ListItem, ListState},
+    widgets::{Block, Borders, List, ListItem, ListState, StatefulWidget},
 };
 
 use libnetman::connection::{ConnectionKind, ConnectionStatus};
 
 use netman_tui_ui::{atoms::heading, tokens::theme};
 
-use crate::app::{App, ListItem as AppListItem};
+use crate::screens::connections::{ConnectionsScreen, ListItem as AppListItem};
 
-/// Render the scrollable connection list into `area`.
-pub fn render(frame: &mut Frame, area: Rect, app: &App) {
-    // Build the visual rows.
-    let connection_indices: Vec<usize> = app
+#[cfg(test)]
+mod tests;
+
+/// A row of the list.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Row {
+    /// A group's heading, ruled to the list's edge when drawn.
+    Group {
+        /// The group's name, as shown.
+        name: String,
+        /// Drawn dim: the group is switched off.
+        switched_off: bool,
+    },
+    /// A connection, or the hidden-network entry.
+    Entry(Line<'static>),
+}
+
+/// What the list shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Props {
+    /// In the top border.
+    pub title: &'static str,
+    /// The rows.
+    pub rows: Vec<Row>,
+    /// The highlighted row.
+    pub selected: Option<usize>,
+    /// The border in the accent, or dim when networking is off.
+    pub networking: bool,
+}
+
+/// What `screen`'s list shows.
+pub fn props(screen: &ConnectionsScreen) -> Props {
+    let selectable: Vec<usize> = screen
         .items
         .iter()
         .enumerate()
         .filter(|(_, i)| i.is_selectable())
         .map(|(idx, _)| idx)
         .collect();
-
-    let selected_item_idx = connection_indices.get(app.selected).copied();
-
-    let rows: Vec<ListItem> = app
+    let selected = selectable.get(screen.selected).copied();
+    let rows = screen
         .items
         .iter()
         .enumerate()
         .map(|(idx, item)| match item {
             AppListItem::Header(title) => {
-                let disabled = title == "Wi-Fi" && !app.wireless_enabled;
-                let name = if disabled {
-                    format!("{title} (disabled)")
-                } else {
-                    title.clone()
-                };
-                ListItem::new(heading::group_rule(&name, area.width, disabled))
+                let switched_off = title == "Wi-Fi" && !screen.wireless_enabled;
+                Row::Group {
+                    name: if switched_off {
+                        format!("{title} (disabled)")
+                    } else {
+                        title.clone()
+                    },
+                    switched_off,
+                }
             }
-            AppListItem::Connection(conn) => {
-                let is_selected = Some(idx) == selected_item_idx;
-                build_connection_row(conn, is_selected, app)
-            }
+            AppListItem::Connection(conn) => Row::Entry(build_connection_row(conn, screen)),
             AppListItem::HiddenWifiConnect => {
-                let style = if Some(idx) == selected_item_idx {
+                let style = if Some(idx) == selected {
                     Style::default()
                         .fg(theme::ACCENT)
                         .add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(theme::ACCENT)
                 };
-                ListItem::new(Line::from(Span::styled(" [ Connect to hidden… ]", style)))
+                Row::Entry(Line::from(Span::styled(" [ Connect to hidden… ]", style)))
             }
         })
         .collect();
+    Props {
+        title: list_title(screen),
+        rows,
+        selected,
+        networking: screen.networking_enabled,
+    }
+}
 
-    // Convert our flat selected index (connection-only) to the list index.
-    let mut list_state = ListState::default();
-    list_state.select(selected_item_idx);
-
+/// Draws `props` into `area`.
+pub fn render(props: &Props, area: Rect, buf: &mut Buffer) {
+    let rows: Vec<ListItem> = props
+        .rows
+        .iter()
+        .map(|row| match row {
+            Row::Group { name, switched_off } => {
+                ListItem::new(heading::group_rule(name, area.width, *switched_off))
+            }
+            Row::Entry(line) => ListItem::new(line.clone()),
+        })
+        .collect();
+    let mut state = ListState::default();
+    state.select(props.selected);
     let list = List::new(rows)
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title(list_title(app))
-                .border_style(Style::default().fg(if app.networking_enabled {
+                .title(props.title)
+                .border_style(Style::default().fg(if props.networking {
                     theme::ACCENT
                 } else {
                     theme::DIM
                 })),
         )
         .highlight_style(theme::selected_row());
-
-    frame.render_stateful_widget(list, area, &mut list_state);
+    StatefulWidget::render(list, area, buf, &mut state);
 }
 
-fn list_title(app: &App) -> String {
-    if app.networking_enabled {
-        " netman — NetworkManager ".into()
+fn list_title(screen: &ConnectionsScreen) -> &'static str {
+    if screen.networking_enabled {
+        " netman — NetworkManager "
     } else {
-        " netman — NetworkManager (networking off) ".into()
+        " netman — NetworkManager (networking off) "
     }
 }
 
-fn connection_disabled(app: &App, kind: &ConnectionKind) -> bool {
-    if !app.networking_enabled {
+fn connection_disabled(screen: &ConnectionsScreen, kind: &ConnectionKind) -> bool {
+    if !screen.networking_enabled {
         return true;
     }
-    matches!(kind, ConnectionKind::Wifi(_)) && !app.wireless_enabled
+    matches!(kind, ConnectionKind::Wifi(_)) && !screen.wireless_enabled
 }
 
-fn build_connection_row<'a>(
+fn build_connection_row(
     conn: &libnetman::connection::Connection,
-    _selected: bool,
-    app: &App,
-) -> ListItem<'a> {
-    let disabled = connection_disabled(app, &conn.kind);
+    screen: &ConnectionsScreen,
+) -> Line<'static> {
+    let disabled = connection_disabled(screen, &conn.kind);
 
     let status_color = if disabled {
         theme::DIM
@@ -161,7 +202,7 @@ fn build_connection_row<'a>(
                 .map(|b| Span::styled(format!(" {b}"), Style::default().fg(theme::DIM)))
                 .unwrap_or_else(|| Span::raw(""));
 
-            ListItem::new(Line::from(vec![
+            Line::from(vec![
                 indicator,
                 name,
                 visible,
@@ -169,7 +210,7 @@ fn build_connection_row<'a>(
                 strength_pct,
                 lock,
                 band,
-            ]))
+            ])
         }
         ConnectionKind::Ethernet => {
             let device = conn.device.as_deref().unwrap_or("eth?");
@@ -185,7 +226,7 @@ fn build_connection_row<'a>(
                 Style::default().fg(name_color),
             );
             let dev_label = Span::styled(format!(" [{device}]"), Style::default().fg(theme::DIM));
-            ListItem::new(Line::from(vec![indicator, name, dev_label]))
+            Line::from(vec![indicator, name, dev_label])
         }
         ConnectionKind::Vpn(_) => {
             let name_color = if disabled {
@@ -200,7 +241,7 @@ fn build_connection_row<'a>(
                 Style::default().fg(name_color),
             );
             let vpn_label = Span::styled(" VPN", Style::default().fg(theme::DIM));
-            ListItem::new(Line::from(vec![indicator, name, vpn_label]))
+            Line::from(vec![indicator, name, vpn_label])
         }
         #[cfg(feature = "mobile")]
         ConnectionKind::Modem(modem) => {
@@ -246,7 +287,7 @@ fn build_connection_row<'a>(
                 Span::raw("   ")
             };
 
-            ListItem::new(Line::from(vec![
+            Line::from(vec![
                 indicator,
                 name,
                 bar,
@@ -254,11 +295,11 @@ fn build_connection_row<'a>(
                 tech,
                 operator,
                 lock,
-            ]))
+            ])
         }
         _ => {
             let name = Span::raw(format!(" {}", truncate(&conn.id, 30)));
-            ListItem::new(Line::from(name))
+            Line::from(name)
         }
     }
 }

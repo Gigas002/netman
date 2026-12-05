@@ -3,11 +3,11 @@
 //! Detail panel — shows extended info for the currently selected connection.
 
 use ratatui::{
-    Frame,
+    buffer::Buffer,
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph, Wrap},
+    widgets::{Block, Borders, Paragraph, Widget, Wrap},
 };
 
 use libnetman::connection::{ConnectionKind, ConnectionStatus};
@@ -17,11 +17,21 @@ use netman_tui_ui::{
     tokens::theme,
 };
 
-use crate::app::App;
+use crate::screens::connections::ConnectionsScreen;
 
-/// Render the detail panel for the selected connection.
-pub fn render(frame: &mut Frame, area: Rect, app: &App) {
-    let lines = if app.selected_hidden_wifi() {
+#[cfg(test)]
+mod tests;
+
+/// What the panel shows: the lines about `screen`'s selection.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Props {
+    /// The lines, wrapped when drawn.
+    pub lines: Vec<Line<'static>>,
+}
+
+/// What the panel shows for `screen`'s selection.
+pub fn props(screen: &ConnectionsScreen) -> Props {
+    let lines = if screen.selected_hidden_wifi() {
         vec![
             heading::title("Connect to hidden network"),
             Line::raw(""),
@@ -35,7 +45,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                 Style::default().fg(theme::DIM),
             ),
         ]
-    } else if let Some(conn) = app.selected_conn() {
+    } else if let Some(conn) = screen.selected_conn() {
         build_lines(conn)
     } else {
         vec![Line::styled(
@@ -44,15 +54,20 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         )]
     };
 
-    frame.render_widget(
-        Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+    Props { lines }
+}
+
+/// Draws `props` into `area`.
+pub fn render(props: &Props, area: Rect, buf: &mut Buffer) {
+    Paragraph::new(props.lines.clone())
+        .wrap(Wrap { trim: false })
+        .block(
             Block::default()
                 .borders(Borders::ALL)
                 .title(" Details ")
                 .border_style(Style::default().fg(theme::ACCENT)),
-        ),
-        area,
-    );
+        )
+        .render(area, buf);
 }
 
 fn build_lines(conn: &libnetman::connection::Connection) -> Vec<Line<'static>> {

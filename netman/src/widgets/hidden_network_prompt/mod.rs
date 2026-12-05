@@ -6,13 +6,13 @@ use netman_tui_ui::{
     atoms::{field, hints},
     molecules::dialog::Dialog,
 };
-use ratatui::{Frame, layout::Rect, text::Line};
+use ratatui::text::Line;
 
-use crate::app::{HiddenNetworkPrompt, HiddenPromptField};
+use crate::screens::connections::{HiddenNetworkPrompt, HiddenPromptField};
 
-/// Render the hidden-network overlay when active.
-pub fn render(frame: &mut Frame, area: Rect, prompt: &HiddenNetworkPrompt) {
-    let width = 54u16.min(area.width.saturating_sub(4));
+/// The hidden-network overlay, for a screen `screen_width` columns wide.
+pub fn props(prompt: &HiddenNetworkPrompt, screen_width: u16) -> Dialog<'static> {
+    let width = 54u16.min(screen_width.saturating_sub(4));
     let mut lines = vec![
         Line::raw(""),
         field::label("SSID", prompt.focused == HiddenPromptField::Ssid),
@@ -45,5 +45,8 @@ pub fn render(frame: &mut Frame, area: Rect, prompt: &HiddenNetworkPrompt) {
         ("Esc", "cancel"),
         ("Ctrl-H", "show/hide password"),
     ]));
-    frame.render_widget(Dialog::new("Hidden Wi-Fi", 54, 16, lines), area);
+    Dialog::new("Hidden Wi-Fi", 54, 16, lines)
 }
+
+#[cfg(test)]
+mod tests;

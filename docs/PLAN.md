@@ -62,7 +62,7 @@ Unchanged: [README.md](../README.md).
 - [x] 1.3 `netman-tui-ui`: tokens, atoms, molecules, each tested on its own; the views
       draw with it. Done when the 1600 frames are identical.
 - [x] 1.4 `libnetman::Network`; the app performs its actions through it.
-- [ ] 1.5 The loop with its ports in `ui/`, `screens/connections` as state + view model +
+- [x] 1.5 The loop with its ports in `ui/`, `screens/connections` as state + view model +
       view, `widgets/`, the fakes. Done when the frames and logs are identical.
 - [ ] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
       Migration pending emptied.
@@ -79,3 +79,6 @@ Unchanged: [README.md](../README.md).
 - 1.4: the app holds `Option<Box<dyn Network>>`; only connecting stays behind `dbus`, so
   its 17 other gates went. 8 tests drive the keys against `FakeNetwork`. The frames and
   logs are identical at all three feature levels (1920 files each).
+- 1.5: the frames and logs are identical at all three feature levels. The binary, run in
+  a pseudo-terminal with no system bus (so the demo, never the machine's NetworkManager):
+  the list, help, the add menu and the scan message show, and `q` exits 0. 92 tests.
