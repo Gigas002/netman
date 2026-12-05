@@ -8,6 +8,8 @@ All notable changes to `netman` are documented here.
 
 ### Changed
 
+- Dependencies updated within their versions (zbus 6.6); dependabot groups its
+  updates into one weekly pull request.
 - An idle netman uses less CPU: it waits for input instead of polling the
   terminal 20 times a second, and redraws only when something changed
   (idle CPU 1.4 % to 0.2 % against a mock NM).
