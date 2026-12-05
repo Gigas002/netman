@@ -2,68 +2,38 @@
 
 //! Delete-connection confirmation modal.
 
+use netman_tui_ui::{
+    atoms::{field, hints},
+    molecules::dialog::{Dialog, Tone},
+    tokens::theme,
+};
 use ratatui::{
     Frame,
     layout::Rect,
-    style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
 };
 
-use crate::{
-    app::DeleteConfirmPrompt,
-    ui::{FG_ACCENT, FG_DIM, FG_WARN},
-};
+use crate::app::DeleteConfirmPrompt;
 
 /// Render the delete-confirmation overlay when active.
 pub fn render(frame: &mut Frame, area: Rect, prompt: &DeleteConfirmPrompt) {
-    let width = 54u16.min(area.width.saturating_sub(4));
-    let height = 11u16.min(area.height.saturating_sub(4));
-    let x = area.x + (area.width.saturating_sub(width)) / 2;
-    let y = area.y + (area.height.saturating_sub(height)) / 2;
-    let overlay = Rect::new(x, y, width, height);
-
     let mut lines = vec![
         Line::raw(""),
         Line::from(vec![
-            Span::styled("  Delete ", Style::default().fg(FG_WARN)),
-            Span::styled(
-                &prompt.label,
-                Style::default().fg(FG_WARN).add_modifier(Modifier::BOLD),
-            ),
+            Span::styled("  Delete ", theme::warn()),
+            Span::styled(prompt.label.clone(), theme::alert()),
             Span::raw("?"),
         ]),
         Line::raw(""),
-        Line::from(Span::styled(
-            "  This removes the saved profile permanently.",
-            Style::default().fg(FG_DIM),
-        )),
+        field::note("This removes the saved profile permanently."),
     ];
-
     if let Some(err) = &prompt.error {
         lines.push(Line::raw(""));
-        lines.push(Line::from(Span::styled(
-            format!("  {err}"),
-            Style::default().fg(FG_WARN),
-        )));
+        lines.push(field::error(err));
     }
-
     lines.push(Line::raw(""));
-    lines.push(Line::from(vec![
-        Span::styled("  Enter", Style::default().fg(FG_ACCENT)),
-        Span::raw(" delete   "),
-        Span::styled("Esc", Style::default().fg(FG_ACCENT)),
-        Span::raw(" cancel"),
-    ]));
-
-    frame.render_widget(Clear, overlay);
-    frame.render_widget(
-        Paragraph::new(lines).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Confirm delete ")
-                .border_style(Style::default().fg(FG_WARN)),
-        ),
-        overlay,
-    );
+    lines.push(hints::key_hints(&[("Enter", "delete"), ("Esc", "cancel")]));
+    let mut dialog = Dialog::new("Confirm delete", 54, 11, lines);
+    dialog.tone = Tone::Warn;
+    frame.render_widget(dialog, area);
 }

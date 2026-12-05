@@ -826,6 +826,7 @@ dependencies = [
  "anyhow",
  "clap",
  "libnetman",
+ "netman-tui-ui",
  "ratatui",
  "serde",
  "tempfile",
@@ -833,6 +834,13 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "netman-tui-ui"
+version = "0.2.0"
+dependencies = [
+ "ratatui",
 ]
 
 [[package]]

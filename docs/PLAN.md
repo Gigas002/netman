@@ -59,7 +59,7 @@ Unchanged: [README.md](../README.md).
 - [x] 1.1 Dependencies updated, dependabot grouped (051644a).
 - [x] 1.2 Workspace lints; public items documented; module folders with sibling tests;
       crate READMEs.
-- [ ] 1.3 `netman-tui-ui`: tokens, atoms, molecules, each tested on its own; the views
+- [x] 1.3 `netman-tui-ui`: tokens, atoms, molecules, each tested on its own; the views
       draw with it. Done when the 1600 frames are identical.
 - [ ] 1.4 `libnetman::Network`; the app performs its actions through it.
 - [ ] 1.5 The loop with its ports in `ui/`, `screens/connections` as state + view model +
@@ -74,3 +74,5 @@ Unchanged: [README.md](../README.md).
   that set `XDG_CONFIG_HOME` in the process (unsound beside parallel tests) now tests the
   path rule as a pure function. `profile` and `proxies` are module folders; the `ui/`
   files go in 1.5.
+- 1.3: the 1600 frames and 320 action logs are identical. Published before `netman`,
+  which needs it (`deploy.yml`); its own coverage flag (`test.yml`).

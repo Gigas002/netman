@@ -20,7 +20,7 @@ flowchart TD
         netman[netman]
     end
     subgraph l1 [Design system: no domain logic]
-        netman_tui_ui[netman-tui-ui: planned]
+        netman_tui_ui[netman-tui-ui]
     end
     subgraph l2 [Domain and use cases]
         libnetman[libnetman]
@@ -58,7 +58,7 @@ flowchart TD
 | Crate | Layer | Owns | Never |
 | ----- | ----- | ---- | ----- |
 | `libnetman` | Domain and use cases | Connection types and NetworkManager over D-Bus (behind `dbus`), VPN plugins; headless | the terminal |
-| `netman-tui-ui` (planned) | Design system | The terminal's look: `tokens/` (the theme), `atoms/`, `molecules/`, from plain values | domain types; it never depends on a workspace crate |
+| `netman-tui-ui` | Design system | The terminal's look: `tokens/` (the theme), `atoms/`, `molecules/`, from plain values | domain types; it never depends on a workspace crate |
 | `netman` | Frontend | The binary: cli, config, settings, logger, the loop, screens (state, view model, view) and widgets | D-Bus code |
 
 **Headless first**: everything netman does runs without a UI, so every frontend and the

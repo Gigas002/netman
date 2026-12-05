@@ -2,110 +2,59 @@
 
 //! Connection profile editor modal (multi-field form).
 
-use ratatui::{
-    Frame,
-    layout::Rect,
-    style::{Modifier, Style},
-    text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
+use netman_tui_ui::{
+    atoms::{field, hints},
+    molecules::dialog::Dialog,
 };
+use ratatui::{Frame, layout::Rect, text::Line};
 
-use crate::{
-    app::{ConnectionEditor, EditorFieldId},
-    ui::{FG_ACCENT, FG_DIM, FG_WARN},
-};
+use crate::app::{ConnectionEditor, EditorFieldId};
 
 /// Render the connection editor overlay when active.
 pub fn render(frame: &mut Frame, area: Rect, editor: &ConnectionEditor) {
-    let field_count = editor.fields.len();
+    let field_count = u16::try_from(editor.fields.len()).unwrap_or(u16::MAX);
     let width = 58u16.min(area.width.saturating_sub(4));
-    let height = (field_count as u16 * 2 + 10).min(area.height.saturating_sub(4));
-    let x = area.x + (area.width.saturating_sub(width)) / 2;
-    let y = area.y + (area.height.saturating_sub(height)) / 2;
-    let overlay = Rect::new(x, y, width, height);
-
     let mut lines = vec![Line::raw("")];
-
-    for (idx, field) in editor.fields.iter().enumerate() {
+    for (idx, id) in editor.fields.iter().enumerate() {
         let focused = idx == editor.focused;
-        lines.push(field_label(field.label(), focused));
-        lines.push(field_value(editor, *field, focused, width));
+        lines.push(field::label(id.label(), focused));
+        lines.push(field_value(editor, *id, focused, width));
     }
-
     if let Some(err) = &editor.error {
         lines.push(Line::raw(""));
-        lines.push(Line::from(Span::styled(
-            format!("  {err}"),
-            Style::default().fg(FG_WARN),
-        )));
+        lines.push(field::error(err));
     }
-
     lines.push(Line::raw(""));
-    lines.push(Line::from(vec![
-        Span::styled("  Tab", Style::default().fg(FG_ACCENT)),
-        Span::raw(" next   "),
-        Span::styled("Enter", Style::default().fg(FG_ACCENT)),
-        Span::raw(" save   "),
-        Span::styled("Esc", Style::default().fg(FG_ACCENT)),
-        Span::raw(" cancel"),
+    lines.push(hints::key_hints(&[
+        ("Tab", "next"),
+        ("Enter", "save"),
+        ("Esc", "cancel"),
     ]));
-    lines.push(Line::from(vec![
-        Span::styled("  ←/→", Style::default().fg(FG_ACCENT)),
-        Span::raw(" change choice   "),
-        Span::styled("Ctrl-H", Style::default().fg(FG_ACCENT)),
-        Span::raw(" show/hide secret"),
+    lines.push(hints::key_hints(&[
+        ("←/→", "change choice"),
+        ("Ctrl-H", "show/hide secret"),
     ]));
-
-    frame.render_widget(Clear, overlay);
-    frame.render_widget(
-        Paragraph::new(lines).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(format!(
-                    " {}: {} ",
-                    if editor.is_new() { "Add" } else { "Edit" },
-                    editor.title
-                ))
-                .border_style(Style::default().fg(FG_ACCENT)),
-        ),
-        overlay,
+    let title = format!(
+        "{}: {}",
+        if editor.is_new() { "Add" } else { "Edit" },
+        editor.title
     );
-}
-
-fn field_label(label: &str, focused: bool) -> Line<'static> {
-    let style = if focused {
-        Style::default()
-            .fg(FG_ACCENT)
-            .add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
-    } else {
-        Style::default().fg(FG_DIM)
-    };
-    Line::from(Span::styled(format!("  {label}"), style))
+    let height = field_count.saturating_mul(2).saturating_add(10);
+    frame.render_widget(Dialog::new(title, 58, height, lines), area);
 }
 
 fn field_value(
     editor: &ConnectionEditor,
-    field: EditorFieldId,
+    id: EditorFieldId,
     focused: bool,
     width: u16,
 ) -> Line<'static> {
-    if field.is_text() {
-        let input = editor.inputs.get(&field);
-        let secret = field.is_secret();
-        if let Some(input) = input {
-            return input.render_line(!secret || editor.show_secrets, width);
-        }
+    if id.is_text()
+        && let Some(input) = editor.inputs.get(&id)
+    {
+        return input.render_line(!id.is_secret() || editor.show_secrets, width);
     }
-
-    let value = editor.display_value(field);
-    let style = if focused {
-        Style::default()
-            .fg(FG_ACCENT)
-            .add_modifier(Modifier::REVERSED)
-    } else {
-        Style::default()
-    };
-    Line::from(Span::styled(format!("  {value}"), style))
+    field::choice(&editor.display_value(id), focused)
 }
 
 #[cfg(test)]

@@ -61,3 +61,14 @@ weekly pull request, and every GitHub Actions update into another. **Why**: one 
 request a week to review, and the lockfile moves as a whole. **Alternatives**: majors in
 pull requests of their own (more pull requests). **Cost**: a major that breaks the build
 holds the whole group until it's fixed in that pull request.
+
+## 2026-12-06
+
+### netman-tui-ui's atoms are lines
+
+**Decision**: netman's views draw lines of text inside centred dialogs, so the design
+system's atoms build `ratatui` lines (a label, a key hint, a text field) and its molecules
+(the dialog, the help, a menu) draw them. **Why**: it is how every dialog is made today;
+the 1600 golden frames stayed identical through the move. **Alternatives**: a widget per
+atom, laid out in rows (pavuc's cards need that; netman's dialogs don't). **Cost**: a
+dialog lays out its own lines.

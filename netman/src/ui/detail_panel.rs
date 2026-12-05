@@ -12,28 +12,27 @@ use ratatui::{
 
 use libnetman::connection::{ConnectionKind, ConnectionStatus};
 
-use crate::{
-    app::App,
-    ui::{FG_ACCENT, FG_ACTIVE, FG_DIM, FG_WARN},
+use netman_tui_ui::{
+    atoms::{field as atom, heading},
+    tokens::theme,
 };
+
+use crate::app::App;
 
 /// Render the detail panel for the selected connection.
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let lines = if app.selected_hidden_wifi() {
         vec![
-            Line::from(Span::styled(
-                "  Connect to hidden network",
-                Style::default().fg(FG_ACCENT).add_modifier(Modifier::BOLD),
-            )),
+            heading::title("Connect to hidden network"),
             Line::raw(""),
             Line::styled(
                 "  Enter the SSID and password of a network that does not broadcast its name.",
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             ),
             Line::raw(""),
             Line::styled(
                 "  Press Enter to open the connection dialog.",
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             ),
         ]
     } else if let Some(conn) = app.selected_conn() {
@@ -41,7 +40,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     } else {
         vec![Line::styled(
             "  No connection selected",
-            Style::default().fg(FG_DIM),
+            Style::default().fg(theme::DIM),
         )]
     };
 
@@ -50,7 +49,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             Block::default()
                 .borders(Borders::ALL)
                 .title(" Details ")
-                .border_style(Style::default().fg(FG_ACCENT)),
+                .border_style(Style::default().fg(theme::ACCENT)),
         ),
         area,
     );
@@ -60,9 +59,9 @@ fn build_lines(conn: &libnetman::connection::Connection) -> Vec<Line<'static>> {
     let mut lines: Vec<Line> = Vec::new();
 
     let status_color = match conn.status {
-        ConnectionStatus::Active => FG_ACTIVE,
-        ConnectionStatus::Activating | ConnectionStatus::Deactivating => FG_WARN,
-        _ => FG_DIM,
+        ConnectionStatus::Active => theme::ACTIVE,
+        ConnectionStatus::Activating | ConnectionStatus::Deactivating => theme::WARN,
+        _ => theme::DIM,
     };
 
     // Header
@@ -197,12 +196,7 @@ fn append_ip_section(
     nameservers: &[String],
 ) {
     lines.push(Line::raw(""));
-    lines.push(Line::from(Span::styled(
-        format!("  {title}"),
-        Style::default()
-            .fg(FG_ACCENT)
-            .add_modifier(Modifier::UNDERLINED),
-    )));
+    lines.push(heading::accent_section(title));
     field(lines, "Address", address);
     if let Some(gw) = gateway {
         field(lines, "Gateway", gw);
@@ -217,8 +211,8 @@ fn append_ip_section(
 }
 
 fn field(lines: &mut Vec<Line<'static>>, label: &str, value: &str) {
-    lines.push(Line::from(vec![
-        Span::styled(format!("  {label:<11} "), Style::default().fg(FG_DIM)),
+    lines.push(atom::labelled(
+        &format!("{label:<11} "),
         Span::raw(value.to_owned()),
-    ]));
+    ));
 }

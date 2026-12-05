@@ -7,7 +7,6 @@ description = "TUI applet analogue of network-manager-applet"
 keywords.workspace = true
 repository.workspace = true
 
-
 [lints]
 workspace = true
 
@@ -20,6 +19,7 @@ mobile = ["libnetman/mobile"]
 
 [dependencies]
 libnetman = { path = "../libnetman", version = "0.2.0" }
+netman-tui-ui = { path = "../netman-tui-ui", version = "0.2.0" }
 
 anyhow.workspace = true
 clap.workspace = true

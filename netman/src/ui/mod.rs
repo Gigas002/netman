@@ -25,24 +25,14 @@ mod tests;
 
 pub use text_input::TextInput;
 
+use netman_tui_ui::{atoms::hints, molecules::help::Help};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style},
-    text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::Paragraph,
 };
 
 use crate::app::App;
-
-// ── Colour palette ────────────────────────────────────────────────────────────
-
-pub(crate) const FG_ACTIVE: Color = Color::Green;
-pub(crate) const FG_DIM: Color = Color::DarkGray;
-pub(crate) const FG_ACCENT: Color = Color::Cyan;
-pub(crate) const FG_WARN: Color = Color::Yellow;
-pub(crate) const FG_HEADER: Color = Color::Blue;
-pub(crate) const BG_SELECTED: Color = Color::DarkGray;
 
 /// Main draw call — invoked once per tick from the event loop.
 pub fn draw(frame: &mut Frame, app: &App) {
@@ -114,108 +104,63 @@ pub fn draw(frame: &mut Frame, app: &App) {
 
 // ── Key hints bar ─────────────────────────────────────────────────────────────
 
+const KEY_HINTS: &[(&str, &str)] = &[
+    ("↑↓/jk", "Navigate"),
+    ("Enter", "Connect"),
+    ("d", "Disconnect"),
+    ("D", "Delete"),
+    ("e", "Edit"),
+    ("a", "Add"),
+    ("r", "Scan"),
+    ("n", "Net"),
+    ("w", "Wi-Fi"),
+    ("Tab", "Detail"),
+    ("?", "Help"),
+    ("q", "Quit"),
+];
+
 fn render_key_hints(frame: &mut Frame, area: Rect, app: &App) {
-    let hints = vec![
-        ("↑↓/jk", "Navigate"),
-        ("Enter", "Connect"),
-        ("d", "Disconnect"),
-        ("D", "Delete"),
-        ("e", "Edit"),
-        ("a", "Add"),
-        ("r", "Scan"),
-        ("n", "Net"),
-        ("w", "Wi-Fi"),
-        ("Tab", "Detail"),
-        ("?", "Help"),
-        ("q", "Quit"),
-    ];
-
-    let mut spans: Vec<Span> = Vec::new();
-    for (key, desc) in hints {
-        if !spans.is_empty() {
-            spans.push(Span::raw("  "));
-        }
-        spans.push(Span::styled(
-            key,
-            Style::default().fg(FG_ACCENT).add_modifier(Modifier::BOLD),
-        ));
-        spans.push(Span::raw(" "));
-        spans.push(Span::styled(desc, Style::default().fg(FG_DIM)));
-    }
-
-    if app.demo_mode {
-        spans.push(Span::raw("  "));
-        spans.push(Span::styled(
-            "[DEMO]",
-            Style::default().fg(FG_WARN).add_modifier(Modifier::BOLD),
-        ));
-    }
-
-    let line = Line::from(spans);
-    frame.render_widget(Paragraph::new(line), area);
+    let tag = app.demo_mode.then_some("[DEMO]");
+    frame.render_widget(Paragraph::new(hints::hint_bar(KEY_HINTS, tag)), area);
 }
 
 // ── Help overlay ──────────────────────────────────────────────────────────────
 
-fn render_help_overlay(frame: &mut Frame, area: Rect) {
-    let help_lines = vec![
-        Line::from(Span::styled(
-            "  netman — Help",
-            Style::default().fg(FG_ACCENT).add_modifier(Modifier::BOLD),
-        )),
-        Line::raw(""),
-        Line::from(Span::styled(
-            "  Navigation",
-            Style::default().add_modifier(Modifier::UNDERLINED),
-        )),
-        Line::raw("  ↑ / k       Move selection up"),
-        Line::raw("  ↓ / j       Move selection down"),
-        Line::raw(""),
-        Line::from(Span::styled(
-            "  Connection",
-            Style::default().add_modifier(Modifier::UNDERLINED),
-        )),
-        Line::raw("  Enter       Connect to selected network"),
-        Line::raw("  d / Del     Disconnect selected network"),
-        Line::raw("  D           Delete selected saved profile"),
-        Line::raw("  e           Edit selected saved profile"),
-        Line::raw("  a           Add new connection"),
-        Line::raw("  r / F5      Scan for Wi-Fi networks"),
-        Line::raw("  n           Toggle networking on/off"),
-        Line::raw("  w           Toggle Wi-Fi radio on/off"),
-        Line::raw(""),
-        Line::from(Span::styled(
-            "  View",
-            Style::default().add_modifier(Modifier::UNDERLINED),
-        )),
-        Line::raw("  Tab / p     Toggle detail panel"),
-        Line::raw("  ?           Toggle this help"),
-        Line::raw("  Esc         Close overlay"),
-        Line::raw(""),
-        Line::from(Span::styled(
-            "  General",
-            Style::default().add_modifier(Modifier::UNDERLINED),
-        )),
-        Line::raw("  q           Quit netman"),
-        Line::raw("  Ctrl+C      Force quit"),
-    ];
-
-    // Tall enough for every line plus the border, when the terminal is.
-    let width = 52u16.min(area.width.saturating_sub(4));
-    let wanted = u16::try_from(help_lines.len() + 2).unwrap_or(u16::MAX);
-    let height = wanted.min(area.height.saturating_sub(2));
-    let x = area.x + (area.width.saturating_sub(width)) / 2;
-    let y = area.y + (area.height.saturating_sub(height)) / 2;
-    let overlay = Rect::new(x, y, width, height);
-
-    frame.render_widget(Clear, overlay);
-    frame.render_widget(
-        Paragraph::new(help_lines).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Help ")
-                .border_style(Style::default().fg(FG_ACCENT)),
+const HELP: Help = Help {
+    heading: "netman — Help",
+    sections: &[
+        (
+            "Navigation",
+            &[
+                ("↑ / k", "Move selection up"),
+                ("↓ / j", "Move selection down"),
+            ],
         ),
-        overlay,
-    );
+        (
+            "Connection",
+            &[
+                ("Enter", "Connect to selected network"),
+                ("d / Del", "Disconnect selected network"),
+                ("D", "Delete selected saved profile"),
+                ("e", "Edit selected saved profile"),
+                ("a", "Add new connection"),
+                ("r / F5", "Scan for Wi-Fi networks"),
+                ("n", "Toggle networking on/off"),
+                ("w", "Toggle Wi-Fi radio on/off"),
+            ],
+        ),
+        (
+            "View",
+            &[
+                ("Tab / p", "Toggle detail panel"),
+                ("?", "Toggle this help"),
+                ("Esc", "Close overlay"),
+            ],
+        ),
+        ("General", &[("q", "Quit netman"), ("Ctrl+C", "Force quit")]),
+    ],
+};
+
+fn render_help_overlay(frame: &mut Frame, area: Rect) {
+    frame.render_widget(HELP, area);
 }

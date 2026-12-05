@@ -10,6 +10,8 @@ All notable changes to `netman` are documented here.
 
 - Dependencies updated within their versions (zbus 6.6); dependabot groups its
   updates into one weekly pull request.
+- The terminal's look (colors, dialogs, menus, the help) is a crate of its own,
+  `netman-tui-ui`, published with netman; nothing on screen changed.
 - An idle netman uses less CPU: it waits for input instead of polling the
   terminal 20 times a second, and redraws only when something changed
   (idle CPU 1.4 % to 0.2 % against a mock NM).

@@ -5,17 +5,16 @@
 use ratatui::{
     Frame,
     layout::Rect,
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, List, ListItem, ListState},
 };
 
 use libnetman::connection::{ConnectionKind, ConnectionStatus};
 
-use crate::{
-    app::{App, ListItem as AppListItem},
-    ui::{BG_SELECTED, FG_ACCENT, FG_ACTIVE, FG_DIM, FG_HEADER, FG_WARN},
-};
+use netman_tui_ui::{atoms::heading, tokens::theme};
+
+use crate::app::{App, ListItem as AppListItem};
 
 /// Render the scrollable connection list into `area`.
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
@@ -37,23 +36,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .map(|(idx, item)| match item {
             AppListItem::Header(title) => {
                 let disabled = title == "Wi-Fi" && !app.wireless_enabled;
-                let label = if disabled {
-                    format!(" {title} (disabled) ")
+                let name = if disabled {
+                    format!("{title} (disabled)")
                 } else {
-                    format!(" {title} ")
+                    title.clone()
                 };
-                let header_style = if disabled {
-                    Style::default().fg(FG_DIM).add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default().fg(FG_HEADER).add_modifier(Modifier::BOLD)
-                };
-                ListItem::new(Line::from(vec![
-                    Span::styled(label.clone(), header_style),
-                    Span::styled(
-                        "─".repeat(area.width.saturating_sub(label.len() as u16) as usize),
-                        Style::default().fg(FG_DIM),
-                    ),
-                ]))
+                ListItem::new(heading::group_rule(&name, area.width, disabled))
             }
             AppListItem::Connection(conn) => {
                 let is_selected = Some(idx) == selected_item_idx;
@@ -61,9 +49,11 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             }
             AppListItem::HiddenWifiConnect => {
                 let style = if Some(idx) == selected_item_idx {
-                    Style::default().fg(FG_ACCENT).add_modifier(Modifier::BOLD)
+                    Style::default()
+                        .fg(theme::ACCENT)
+                        .add_modifier(Modifier::BOLD)
                 } else {
-                    Style::default().fg(FG_ACCENT)
+                    Style::default().fg(theme::ACCENT)
                 };
                 ListItem::new(Line::from(Span::styled(" [ Connect to hidden… ]", style)))
             }
@@ -80,16 +70,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                 .borders(Borders::ALL)
                 .title(list_title(app))
                 .border_style(Style::default().fg(if app.networking_enabled {
-                    FG_ACCENT
+                    theme::ACCENT
                 } else {
-                    FG_DIM
+                    theme::DIM
                 })),
         )
-        .highlight_style(
-            Style::default()
-                .bg(BG_SELECTED)
-                .add_modifier(Modifier::BOLD),
-        );
+        .highlight_style(theme::selected_row());
 
     frame.render_stateful_widget(list, area, &mut list_state);
 }
@@ -117,13 +103,13 @@ fn build_connection_row<'a>(
     let disabled = connection_disabled(app, &conn.kind);
 
     let status_color = if disabled {
-        FG_DIM
+        theme::DIM
     } else {
         match conn.status {
-            ConnectionStatus::Active => FG_ACTIVE,
-            ConnectionStatus::Activating | ConnectionStatus::Deactivating => FG_WARN,
-            ConnectionStatus::Inactive => Color::Reset,
-            ConnectionStatus::Unknown => FG_DIM,
+            ConnectionStatus::Active => theme::ACTIVE,
+            ConnectionStatus::Activating | ConnectionStatus::Deactivating => theme::WARN,
+            ConnectionStatus::Inactive => theme::PLAIN,
+            ConnectionStatus::Unknown => theme::DIM,
         }
     };
 
@@ -135,11 +121,11 @@ fn build_connection_row<'a>(
     match &conn.kind {
         ConnectionKind::Wifi(wifi) => {
             let name_color = if disabled {
-                FG_DIM
+                theme::DIM
             } else if conn.is_active() {
-                FG_ACTIVE
+                theme::ACTIVE
             } else {
-                Color::Reset
+                theme::PLAIN
             };
             let name = Span::styled(
                 format!("{:<24}", truncate(&wifi.ssid, 22)),
@@ -149,19 +135,19 @@ fn build_connection_row<'a>(
             let visible = if conn.saved {
                 Span::raw("")
             } else {
-                Span::styled(" +", Style::default().fg(FG_WARN))
+                Span::styled(" +", Style::default().fg(theme::WARN))
             };
 
             let bar_color = if disabled {
-                FG_DIM
+                theme::DIM
             } else {
-                strength_color(wifi.strength)
+                theme::signal(wifi.strength)
             };
             let bar = Span::styled(wifi.strength_bar(), Style::default().fg(bar_color));
 
             let strength_pct = Span::styled(
                 format!(" {:>3}%", wifi.strength),
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             );
 
             let lock = if wifi.security.is_secured() {
@@ -172,7 +158,7 @@ fn build_connection_row<'a>(
 
             let band = wifi
                 .band_label()
-                .map(|b| Span::styled(format!(" {b}"), Style::default().fg(FG_DIM)))
+                .map(|b| Span::styled(format!(" {b}"), Style::default().fg(theme::DIM)))
                 .unwrap_or_else(|| Span::raw(""));
 
             ListItem::new(Line::from(vec![
@@ -188,44 +174,44 @@ fn build_connection_row<'a>(
         ConnectionKind::Ethernet => {
             let device = conn.device.as_deref().unwrap_or("eth?");
             let name_color = if disabled {
-                FG_DIM
+                theme::DIM
             } else if conn.is_active() {
-                FG_ACTIVE
+                theme::ACTIVE
             } else {
-                Color::Reset
+                theme::PLAIN
             };
             let name = Span::styled(
                 format!("{:<24}", truncate(&conn.id, 22)),
                 Style::default().fg(name_color),
             );
-            let dev_label = Span::styled(format!(" [{device}]"), Style::default().fg(FG_DIM));
+            let dev_label = Span::styled(format!(" [{device}]"), Style::default().fg(theme::DIM));
             ListItem::new(Line::from(vec![indicator, name, dev_label]))
         }
         ConnectionKind::Vpn(_) => {
             let name_color = if disabled {
-                FG_DIM
+                theme::DIM
             } else if conn.is_active() {
-                FG_ACTIVE
+                theme::ACTIVE
             } else {
-                Color::Reset
+                theme::PLAIN
             };
             let name = Span::styled(
                 format!("{:<24}", truncate(&conn.id, 22)),
                 Style::default().fg(name_color),
             );
-            let vpn_label = Span::styled(" VPN", Style::default().fg(FG_DIM));
+            let vpn_label = Span::styled(" VPN", Style::default().fg(theme::DIM));
             ListItem::new(Line::from(vec![indicator, name, vpn_label]))
         }
         #[cfg(feature = "mobile")]
         ConnectionKind::Modem(modem) => {
             let name_color = if disabled {
-                FG_DIM
+                theme::DIM
             } else if conn.is_active() {
-                FG_ACTIVE
+                theme::ACTIVE
             } else if modem.sim_locked {
-                FG_WARN
+                theme::WARN
             } else {
-                Color::Reset
+                theme::PLAIN
             };
             let name = Span::styled(
                 format!("{:<20}", truncate(&conn.id, 18)),
@@ -233,29 +219,29 @@ fn build_connection_row<'a>(
             );
 
             let bar_color = if disabled {
-                FG_DIM
+                theme::DIM
             } else {
-                strength_color(modem.signal_quality)
+                theme::signal(modem.signal_quality)
             };
             let bar = Span::styled(modem.strength_bar(), Style::default().fg(bar_color));
 
             let strength_pct = Span::styled(
                 format!(" {:>3}%", modem.signal_quality),
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             );
 
             let tech = Span::styled(
                 format!(" {}", modem.access_technology.label()),
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             );
 
             let operator = Span::styled(
                 format!(" {}", truncate(modem.operator_label(), 12)),
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             );
 
             let lock = if modem.sim_locked {
-                Span::styled(" 🔒", Style::default().fg(FG_WARN))
+                Span::styled(" 🔒", Style::default().fg(theme::WARN))
             } else {
                 Span::raw("   ")
             };
@@ -274,15 +260,6 @@ fn build_connection_row<'a>(
             let name = Span::raw(format!(" {}", truncate(&conn.id, 30)));
             ListItem::new(Line::from(name))
         }
-    }
-}
-
-fn strength_color(strength: u8) -> Color {
-    match strength {
-        75..=100 => Color::Green,
-        50..=74 => Color::Yellow,
-        25..=49 => Color::LightRed,
-        _ => Color::Red,
     }
 }
 

@@ -12,17 +12,16 @@ use ratatui::{
 
 use libnetman::connection::{ConnectionStatus, NmState};
 
-use crate::{
-    app::App,
-    ui::{FG_ACTIVE, FG_DIM, FG_WARN},
-};
+use netman_tui_ui::tokens::theme;
+
+use crate::app::App;
 
 /// Render the status bar into `area`.
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let line = if let Some(msg) = &app.status_message {
         Line::from(Span::styled(
             format!(" {msg}"),
-            Style::default().fg(FG_WARN),
+            Style::default().fg(theme::WARN),
         ))
     } else {
         build_status_line(app)
@@ -33,9 +32,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
 
 fn build_status_line(app: &App) -> Line<'static> {
     let state_color = if app.nm_state.is_connected() {
-        FG_ACTIVE
+        theme::ACTIVE
     } else {
-        FG_WARN
+        theme::WARN
     };
 
     let indicator = match app.nm_state {
@@ -68,13 +67,13 @@ fn build_status_line(app: &App) -> Line<'static> {
         .find(|c| matches!(c.status, ConnectionStatus::Active));
 
     if let Some(conn) = active {
-        spans.push(Span::styled("  ─  ", Style::default().fg(FG_DIM)));
+        spans.push(Span::styled("  ─  ", Style::default().fg(theme::DIM)));
         spans.push(Span::raw(conn.label().to_owned()));
 
         if let Some(dev) = &conn.device {
             spans.push(Span::styled(
                 format!(" [{dev}]"),
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             ));
         }
 
@@ -82,23 +81,27 @@ fn build_status_line(app: &App) -> Line<'static> {
             let addr = ip4.address.split('/').next().unwrap_or(&ip4.address);
             spans.push(Span::styled(
                 format!("  {addr}"),
-                Style::default().fg(FG_DIM),
+                Style::default().fg(theme::DIM),
             ));
         }
     }
 
     if !app.networking_enabled {
-        spans.push(Span::styled("  ─  ", Style::default().fg(FG_DIM)));
+        spans.push(Span::styled("  ─  ", Style::default().fg(theme::DIM)));
         spans.push(Span::styled(
             "Net: off",
-            Style::default().fg(FG_WARN).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(theme::WARN)
+                .add_modifier(Modifier::BOLD),
         ));
     }
     if !app.wireless_enabled {
         spans.push(Span::styled("  ", Style::default()));
         spans.push(Span::styled(
             "Wi-Fi: off",
-            Style::default().fg(FG_WARN).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(theme::WARN)
+                .add_modifier(Modifier::BOLD),
         ));
     }
 
