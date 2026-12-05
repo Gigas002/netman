@@ -1,0 +1,72 @@
+# Plan: netman
+
+## Goal
+
+Bring netman onto the layered architecture of [ARCHITECTURE.md](ARCHITECTURE.md) (§0,
+"Migration pending") without changing anything a user sees: the same keys, the same
+screens and overlays cell for cell, the same NetworkManager calls for each action, the
+same config, flags, demo mode and exit codes. Done when §0 lists no pending item and
+`scripts/gates.sh`, with the `crates` gate, passes.
+
+## Decisions
+
+Asked (the user, 2026-12-05, QA selector): the full migration, not boundaries only;
+dependencies to their latest versions, majors included; dependabot groups all updates
+into one pull request.
+
+Chosen (details in [DECISIONS.md](DECISIONS.md) as each lands):
+
+- NetworkManager is a port, `libnetman::Network`, which `NmClient` implements: what an
+  action does is tested against a fake, not only through the D-Bus double.
+- Keys and time are the loop's ports (key events, the refresh tick and the auto-scan
+  timer), so the loop is tested without a terminal or waiting.
+- One screen, the connections: the list, the detail panel, the status and hints lines,
+  and its overlays (help, password, hidden network, SIM PIN, add menus, VPN import, the
+  editor, delete confirmation) as parts of its state.
+
+## Interface
+
+Unchanged: [README.md](../README.md).
+
+## Architecture
+
+| Crate | Module | Responsibility |
+| ----- | ------ | -------------- |
+| libnetman | `connection/`, `nm/`, `vpn_plugins/` | As today |
+| libnetman | `network/` | The `Network` port: state, connections, scan, activate, profiles, import, delete, SIM PIN, the state-change stream; `NmClient` implements it |
+| netman-tui-ui | `tokens/` | The palette: active, dim, accent, warning, header, the selection |
+| netman-tui-ui | `atoms/` | Key hints, a text field, a section header, a strength bar |
+| netman-tui-ui | `molecules/` | A centred dialog, a menu, a form of fields, the help overlay |
+| netman | `cli/`, `config/`, `settings/`, `logger/` | As today |
+| netman | `ui/` | The loop over the network, key and timer ports |
+| netman | `screens/connections/` | State and keys (the actions they ask for); `view_model/`; `view/` |
+| netman | `widgets/` | A connection row, the detail panel, the editor, the prompts |
+| netman | `app/` | Connecting (or demo mode), the terminal's setup and restore, the loop run |
+
+**Crate rules**: [CRATES.md](CRATES.md) as agreed; no change.
+
+## Risks and unknowns
+
+| Risk | Check | Decides |
+| ---- | ----- | ------- |
+| The split changes what is drawn or done | 8 states (demo data, demo mode, empty, radios off, the VPN menu, three editors) × 40 key scripts × 5 terminal sizes: 1600 frames and the action each key returns (320 logs), captured before and compared after | Nothing ships until identical |
+| An action calls NetworkManager differently | libnetman's D-Bus double (`nm/tests.rs`) keeps passing; the `Network` fake records each call the screen's actions make | Same |
+
+## Milestones and steps
+
+### 1. The layered architecture
+
+- [x] 1.1 Dependencies updated, dependabot grouped (051644a).
+- [ ] 1.2 Workspace lints; public items documented; module folders with sibling tests;
+      crate READMEs.
+- [ ] 1.3 `netman-tui-ui`: tokens, atoms, molecules, each tested on its own; the views
+      draw with it. Done when the 1600 frames are identical.
+- [ ] 1.4 `libnetman::Network`; the app performs its actions through it.
+- [ ] 1.5 The loop with its ports in `ui/`, `screens/connections` as state + view model +
+      view, `widgets/`, the fakes. Done when the frames and logs are identical.
+- [ ] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
+      Migration pending emptied.
+
+## Progress
+
+- 1.1 051644a: lockfile only; every direct dependency was on its latest major.
