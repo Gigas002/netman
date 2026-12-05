@@ -3,6 +3,8 @@
 //
 // netman — TUI applet analogue of network-manager-applet
 
+//! netman: a terminal applet for NetworkManager.
+
 use anyhow::Result;
 use netman::{app, cli, config, logger, settings};
 

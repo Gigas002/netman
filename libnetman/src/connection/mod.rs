@@ -62,12 +62,18 @@ impl Connection {
 /// The type-specific data for a connection.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ConnectionKind {
+    /// A Wi-Fi network, saved or seen in a scan.
     Wifi(WifiInfo),
+    /// A wired connection.
     Ethernet,
+    /// A VPN.
     Vpn(VpnInfo),
+    /// Mobile broadband.
     #[cfg(feature = "mobile")]
     Modem(ModemInfo),
+    /// The loopback interface.
     Loopback,
+    /// Any other NetworkManager type, by its type name.
     Other(String),
 }
 
@@ -129,17 +135,24 @@ impl WifiInfo {
 /// Wi-Fi security modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WifiSecurity {
+    /// Open: no encryption.
     None,
+    /// WEP.
     Wep,
+    /// WPA (personal).
     Wpa,
+    /// WPA2 (personal).
     Wpa2,
+    /// WPA3 (SAE).
     Wpa3,
     /// Opportunistic Wireless Encryption ("Enhanced Open"): encrypted, no password.
     Owe,
+    /// WPA/WPA2 Enterprise (802.1X).
     Enterprise,
 }
 
 impl WifiSecurity {
+    /// The name shown for this mode.
     pub fn label(self) -> &'static str {
         match self {
             Self::None => "Open",
@@ -167,12 +180,14 @@ impl WifiSecurity {
         &[Self::None, Self::Wpa2, Self::Wpa3]
     }
 
+    /// The editable mode after this one, wrapping around.
     pub fn next_editable(self) -> Self {
         let all = Self::editable_values();
         let idx = all.iter().position(|s| *s == self).unwrap_or(0);
         all[(idx + 1) % all.len()]
     }
 
+    /// The editable mode before this one, wrapping around.
     pub fn prev_editable(self) -> Self {
         let all = Self::editable_values();
         let idx = all.iter().position(|s| *s == self).unwrap_or(0);
@@ -183,10 +198,15 @@ impl WifiSecurity {
 /// Wi-Fi operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WifiMode {
+    /// A network with an access point.
     Infrastructure,
+    /// Ad-hoc (IBSS).
     AdHoc,
+    /// This device is the access point (a hotspot).
     Ap,
+    /// 802.11s mesh.
     Mesh,
+    /// Not reported.
     Unknown,
 }
 
@@ -205,15 +225,21 @@ pub struct VpnInfo {
 #[cfg(feature = "mobile")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AccessTechnology {
+    /// Not reported.
     Unknown,
+    /// 2G (GSM, GPRS, EDGE).
     Gsm,
+    /// 3G (UMTS, HSPA).
     Umts,
+    /// 4G (LTE).
     Lte,
+    /// 5G (NR).
     Nr5G,
 }
 
 #[cfg(feature = "mobile")]
 impl AccessTechnology {
+    /// The name shown for this technology.
     pub fn label(self) -> &'static str {
         match self {
             Self::Unknown => "Unknown",
@@ -280,6 +306,7 @@ pub enum ConnectionStatus {
 }
 
 impl ConnectionStatus {
+    /// The one-character mark shown before the connection.
     pub fn indicator(self) -> char {
         match self {
             Self::Active => '●',
@@ -289,6 +316,7 @@ impl ConnectionStatus {
         }
     }
 
+    /// The name shown for this status.
     pub fn label(self) -> &'static str {
         match self {
             Self::Active => "Active",
@@ -429,12 +457,19 @@ fn apply_modem_live(modem: &mut ModemInfo, data: &ModemLiveData) {
 #[cfg(feature = "mobile")]
 #[derive(Debug, Clone)]
 pub struct ModemLiveData {
+    /// The modem's network interface.
     pub interface: String,
+    /// The access point name in use.
     pub apn: Option<String>,
+    /// The operator's name.
     pub operator_name: Option<String>,
+    /// The operator's MCC/MNC code.
     pub operator_code: Option<String>,
+    /// Signal quality, 0–100.
     pub signal_quality: u8,
+    /// The radio technology in use.
     pub access_technology: AccessTechnology,
+    /// Whether the SIM waits for its PIN.
     pub sim_locked: bool,
 }
 
@@ -451,17 +486,26 @@ pub fn wifi_strength(conn: &Connection) -> u8 {
 /// Overall NetworkManager connectivity state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NmState {
+    /// NetworkManager reported no state.
     Unknown,
+    /// Networking is off.
     Asleep,
+    /// No active connection.
     Disconnected,
+    /// Connections are going down.
     Disconnecting,
+    /// A connection is coming up.
     Connecting,
+    /// Connected, without a route to other hosts.
     ConnectedLocal,
+    /// Connected to the site, without internet.
     ConnectedSite,
+    /// Connected to the internet.
     ConnectedGlobal,
 }
 
 impl NmState {
+    /// The state for NetworkManager's `NMState` value; unknown values are `Unknown`.
     pub fn from_u32(v: u32) -> Self {
         match v {
             10 => Self::Asleep,
@@ -475,6 +519,7 @@ impl NmState {
         }
     }
 
+    /// The name shown for this state.
     pub fn label(self) -> &'static str {
         match self {
             Self::Unknown => "Unknown",
@@ -488,6 +533,7 @@ impl NmState {
         }
     }
 
+    /// Whether any connection is up (local, site or global).
     pub fn is_connected(self) -> bool {
         matches!(
             self,
@@ -501,14 +547,20 @@ impl NmState {
 /// Internet connectivity check result (separate from NM state).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ConnectivityState {
+    /// Not checked.
     Unknown,
+    /// No network.
     None,
+    /// Behind a captive portal.
     Portal,
+    /// Connected, but the internet is not reachable.
     Limited,
+    /// The internet is reachable.
     Full,
 }
 
 impl ConnectivityState {
+    /// The state for NetworkManager's `NMConnectivityState` value; unknown values are `Unknown`.
     pub fn from_u32(v: u32) -> Self {
         match v {
             1 => Self::None,

@@ -7,6 +7,10 @@ description = "TUI applet analogue of network-manager-applet"
 keywords.workspace = true
 repository.workspace = true
 
+
+[lints]
+workspace = true
+
 [features]
 default = ["dbus"]
 # Enables live NetworkManager interaction via D-Bus.

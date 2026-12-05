@@ -1,7 +1,7 @@
-// Integration tests for netman.
-//
-// These tests exercise the settings pipeline end-to-end but stop short of
-// spawning a terminal or connecting to NetworkManager.
+//! Integration tests for netman.
+//!
+//! These tests exercise the settings pipeline end-to-end but stop short of
+//! spawning a terminal or connecting to NetworkManager.
 
 use clap::Parser;
 use netman::{cli, config, settings};

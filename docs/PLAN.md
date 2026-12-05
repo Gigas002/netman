@@ -57,7 +57,7 @@ Unchanged: [README.md](../README.md).
 ### 1. The layered architecture
 
 - [x] 1.1 Dependencies updated, dependabot grouped (051644a).
-- [ ] 1.2 Workspace lints; public items documented; module folders with sibling tests;
+- [x] 1.2 Workspace lints; public items documented; module folders with sibling tests;
       crate READMEs.
 - [ ] 1.3 `netman-tui-ui`: tokens, atoms, molecules, each tested on its own; the views
       draw with it. Done when the 1600 frames are identical.
@@ -70,3 +70,7 @@ Unchanged: [README.md](../README.md).
 ## Progress
 
 - 1.1 051644a: lockfile only; every direct dependency was on its latest major.
+- 1.2: `missing_docs` and `unsafe_code = "forbid"` for both crates. The config test
+  that set `XDG_CONFIG_HOME` in the process (unsound beside parallel tests) now tests the
+  path rule as a pure function. `profile` and `proxies` are module folders; the `ui/`
+  files go in 1.5.

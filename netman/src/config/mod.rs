@@ -18,14 +18,18 @@ use tracing::debug;
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileConfig {
+    /// `[log]`.
     #[serde(default)]
     pub log: LogConfig,
+    /// `[ui]`.
     #[serde(default)]
     pub ui: UiConfig,
+    /// `[network]`.
     #[serde(default)]
     pub network: NetworkConfig,
 }
 
+/// `[log]`: where and how much netman logs.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LogConfig {
@@ -35,6 +39,7 @@ pub struct LogConfig {
     pub file: Option<PathBuf>,
 }
 
+/// `[ui]`: the terminal interface.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UiConfig {
@@ -46,6 +51,7 @@ pub struct UiConfig {
     pub list_height: Option<u16>,
 }
 
+/// `[network]`: background scanning.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NetworkConfig {
@@ -93,14 +99,17 @@ pub fn load(path: Option<&Path>) -> Result<Option<FileConfig>> {
 }
 
 fn xdg_default_path() -> Option<PathBuf> {
-    let base = std::env::var("XDG_CONFIG_HOME")
-        .ok()
+    default_path_from(
+        std::env::var("XDG_CONFIG_HOME").ok(),
+        std::env::var("HOME").ok(),
+    )
+}
+
+/// `$XDG_CONFIG_HOME/netman/config.toml`, else `$HOME/.config/netman/config.toml`.
+fn default_path_from(xdg_config_home: Option<String>, home: Option<String>) -> Option<PathBuf> {
+    let base = xdg_config_home
         .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".config"))
-        })?;
+        .or_else(|| home.map(|h| PathBuf::from(h).join(".config")))?;
     Some(base.join("netman").join("config.toml"))
 }
 

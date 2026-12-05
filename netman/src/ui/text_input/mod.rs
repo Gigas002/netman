@@ -12,26 +12,32 @@ pub struct TextInput {
 }
 
 impl TextInput {
+    /// An empty field.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// What was typed.
     pub fn text(&self) -> &str {
         &self.text
     }
 
+    /// The cursor's byte offset into the text.
     pub fn cursor(&self) -> usize {
         self.cursor
     }
 
+    /// The cursor's position in characters, for drawing.
     pub fn cursor_char_index(&self) -> usize {
         self.text[..self.cursor].chars().count()
     }
 
+    /// Whether nothing was typed.
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
     }
 
+    /// Inserts `s` at the cursor and moves the cursor past it.
     pub fn insert_str(&mut self, s: &str) {
         if s.is_empty() {
             return;

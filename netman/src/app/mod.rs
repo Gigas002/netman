@@ -241,14 +241,20 @@ pub struct App {
 
 /// State for the Wi-Fi password modal.
 pub struct PasswordPrompt {
+    /// The network asking for a password.
     pub ssid: String,
+    /// Its security mode.
     pub security: WifiSecurity,
+    /// The password typed so far.
     pub input: TextInput,
+    /// Whether the password is shown in clear.
     pub show_password: bool,
+    /// The error shown under the field, if the last attempt failed.
     pub error: Option<String>,
 }
 
 impl PasswordPrompt {
+    /// An empty prompt for `ssid`.
     pub fn new(ssid: String, security: WifiSecurity) -> Self {
         Self {
             ssid,
@@ -263,13 +269,17 @@ impl PasswordPrompt {
 /// State for the SIM PIN unlock modal.
 #[cfg(feature = "mobile")]
 pub struct PinUnlockPrompt {
+    /// The modem or SIM asking for its PIN.
     pub label: String,
+    /// The PIN typed so far.
     pub input: TextInput,
+    /// The error shown under the field, if the last attempt failed.
     pub error: Option<String>,
 }
 
 #[cfg(feature = "mobile")]
 impl PinUnlockPrompt {
+    /// An empty prompt for `label`.
     pub fn new(label: String) -> Self {
         Self {
             label,
@@ -282,8 +292,11 @@ impl PinUnlockPrompt {
 /// Active field in the hidden-network modal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HiddenPromptField {
+    /// The network name.
     Ssid,
+    /// The security mode.
     Security,
+    /// The password.
     Password,
 }
 
@@ -299,11 +312,17 @@ pub const HIDDEN_SECURITY_CHOICES: [WifiSecurity; 4] = [
 
 /// State for the hidden Wi-Fi connection modal.
 pub struct HiddenNetworkPrompt {
+    /// The network name typed so far.
     pub ssid: TextInput,
+    /// The chosen security mode.
     pub security: WifiSecurity,
+    /// The password typed so far.
     pub password: TextInput,
+    /// The field keys go to.
     pub focused: HiddenPromptField,
+    /// Whether the password is shown in clear.
     pub show_password: bool,
+    /// The error shown under the field, if the last attempt failed.
     pub error: Option<String>,
 }
 
@@ -314,6 +333,7 @@ impl Default for HiddenNetworkPrompt {
 }
 
 impl HiddenNetworkPrompt {
+    /// An empty prompt, WPA2 selected, the name focused.
     pub fn new() -> Self {
         Self {
             ssid: TextInput::new(),
@@ -372,12 +392,16 @@ impl HiddenNetworkPrompt {
 
 /// State for the delete-connection confirmation modal.
 pub struct DeleteConfirmPrompt {
+    /// The connection to delete.
     pub uuid: String,
+    /// Its name, as shown.
     pub label: String,
+    /// The error shown if the delete failed.
     pub error: Option<String>,
 }
 
 impl DeleteConfirmPrompt {
+    /// A prompt for the connection `uuid`, named `label`.
     pub fn new(uuid: String, label: String) -> Self {
         Self {
             uuid,
@@ -390,55 +414,89 @@ impl DeleteConfirmPrompt {
 /// Identifies one editable field in the connection editor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EditorFieldId {
+    /// Wi-Fi: the network name.
     Ssid,
+    /// Wi-Fi: the security mode.
     Security,
+    /// Wi-Fi: the pre-shared key.
     Password,
+    /// Wi-Fi: whether the network hides its name.
     Hidden,
+    /// Whether NetworkManager connects on its own.
     Autoconnect,
+    /// The VPN brought up with this connection.
     VpnSecondary,
+    /// IPv4: how the address is obtained.
     IpMethod,
+    /// IPv4: the address.
     IpAddress,
+    /// IPv4: the prefix length.
     Prefix,
+    /// IPv4: the gateway.
     Gateway,
+    /// IPv4: the DNS servers.
     Dns,
+    /// IPv6: how the address is obtained.
     Ip6Method,
+    /// IPv6: the address.
     Ip6Address,
+    /// IPv6: the prefix length.
     Ip6Prefix,
+    /// IPv6: the gateway.
     Ip6Gateway,
+    /// IPv6: the DNS servers.
     Ip6Dns,
+    /// Wired: the MTU.
     Mtu,
+    /// Wired: the cloned MAC address.
     ClonedMac,
+    /// VPN: the plugin (read-only).
     VpnServiceType,
+    /// VPN: the gateway.
     VpnGateway,
+    /// VPN: the user name.
     VpnUsername,
+    /// VPN: the password.
     VpnPassword,
+    /// VPN: the port.
     VpnPort,
+    /// VPN: the protocol.
     VpnProtocol,
+    /// VPN: the group.
     VpnGroup,
+    /// The connection's name.
     ConnectionName,
+    /// Whether to bring the connection up after saving.
     Activate,
 }
 
 /// Whether the editor is creating or updating a profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditorMode {
+    /// Editing a saved connection.
     Edit,
+    /// Adding a new connection.
     New,
 }
 
 /// Connection type offered in the add-connection menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NewConnectionKind {
+    /// A Wi-Fi connection.
     Wifi,
+    /// A wired connection.
     Ethernet,
+    /// A VPN.
     Vpn,
 }
 
 impl NewConnectionKind {
+    /// Every kind, in menu order.
     pub fn all() -> &'static [Self] {
         &[Self::Wifi, Self::Ethernet, Self::Vpn]
     }
 
+    /// The menu entry for this kind.
     pub fn label(self) -> &'static str {
         match self {
             Self::Wifi => "Wi-Fi",
@@ -450,6 +508,7 @@ impl NewConnectionKind {
 
 /// State for the add-connection type picker.
 pub struct AddConnectionMenu {
+    /// The highlighted entry.
     pub selected: usize,
 }
 
@@ -460,6 +519,7 @@ impl Default for AddConnectionMenu {
 }
 
 impl AddConnectionMenu {
+    /// The menu with its first entry highlighted.
     pub fn new() -> Self {
         Self { selected: 0 }
     }
@@ -472,6 +532,7 @@ impl AddConnectionMenu {
         self.selected = (self.selected as i32 + delta).rem_euclid(count as i32) as usize;
     }
 
+    /// The kind highlighted.
     pub fn selected_kind(&self) -> NewConnectionKind {
         NewConnectionKind::all()[self.selected]
     }
@@ -479,15 +540,19 @@ impl AddConnectionMenu {
 
 /// VPN add sub-menu listing installed plugins plus import.
 pub struct VpnAddMenu {
+    /// The installed VPN plugins.
     pub plugins: Vec<libnetman::vpn_plugins::VpnPluginInfo>,
+    /// The highlighted entry: a plugin, or the import entry after them.
     pub selected: usize,
 }
 
 impl VpnAddMenu {
+    /// The number of entries: each plugin, then the import entry.
     pub fn item_count(&self) -> usize {
         self.plugins.len() + 1
     }
 
+    /// The text of entry `idx`.
     pub fn item_label(&self, idx: usize) -> String {
         if let Some(plugin) = self.plugins.get(idx) {
             format!("Configure {}…", plugin.label)
@@ -496,6 +561,7 @@ impl VpnAddMenu {
         }
     }
 
+    /// Whether entry `idx` is the import entry.
     pub fn is_import(&self, idx: usize) -> bool {
         idx >= self.plugins.len()
     }
@@ -511,14 +577,20 @@ impl VpnAddMenu {
 
 /// State for the VPN file import modal.
 pub struct VpnImportPrompt {
+    /// The installed VPN plugins.
     pub plugins: Vec<libnetman::vpn_plugins::VpnPluginInfo>,
+    /// The plugin that reads the file.
     pub selected_plugin: usize,
+    /// The file's path typed so far.
     pub path: TextInput,
+    /// Whether to bring the VPN up after importing it.
     pub activate_on_save: bool,
+    /// The error shown if the import failed.
     pub error: Option<String>,
 }
 
 impl VpnImportPrompt {
+    /// An empty prompt with the first plugin selected.
     pub fn new(plugins: Vec<libnetman::vpn_plugins::VpnPluginInfo>) -> Self {
         Self {
             plugins,
@@ -544,20 +616,32 @@ impl VpnImportPrompt {
 
 /// State for the connection profile editor modal.
 pub struct ConnectionEditor {
+    /// Editing a saved connection or adding one.
     pub mode: EditorMode,
+    /// The connection being edited; `None` when adding.
     pub uuid: Option<String>,
+    /// The editor's title.
     pub title: String,
+    /// The profile as edited so far.
     pub profile: ConnectionProfile,
+    /// The fields shown, in order.
     pub fields: Vec<EditorFieldId>,
+    /// The index in `fields` of the field keys go to.
     pub focused: usize,
+    /// The text of each text field.
     pub inputs: std::collections::HashMap<EditorFieldId, TextInput>,
+    /// The VPNs to pick as secondary: (UUID, name).
     pub vpn_choices: Vec<(String, String)>,
+    /// Whether passwords are shown in clear.
     pub show_secrets: bool,
+    /// Whether to bring the connection up after saving.
     pub activate_on_save: bool,
+    /// The error shown if the save failed.
     pub error: Option<String>,
 }
 
 impl ConnectionEditor {
+    /// An editor for the saved connection `uuid`.
     pub fn edit(
         uuid: String,
         title: String,
@@ -582,6 +666,7 @@ impl ConnectionEditor {
         }
     }
 
+    /// An editor for a new connection; it activates on save by default.
     pub fn new_add(
         title: String,
         profile: ConnectionProfile,
@@ -605,6 +690,7 @@ impl ConnectionEditor {
         }
     }
 
+    /// Whether this adds a connection rather than edits one.
     pub fn is_new(&self) -> bool {
         self.mode == EditorMode::New
     }
@@ -740,6 +826,7 @@ impl ConnectionEditor {
         self.inputs.get_mut(&field)
     }
 
+    /// The text shown for `field`: typed text, a choice's name, or a toggle's mark.
     pub fn display_value(&self, field: EditorFieldId) -> String {
         match field {
             EditorFieldId::Security => {
@@ -824,12 +911,16 @@ impl StateChangeWaiter {
 
 /// A single row in the connection list.
 pub enum ListItem {
+    /// A section title (Wi-Fi, Ethernet, VPN, …).
     Header(String),
+    /// A connection.
     Connection(Box<Connection>),
+    /// The entry that opens the hidden-network prompt.
     HiddenWifiConnect,
 }
 
 impl ListItem {
+    /// The connection, if this row is one.
     pub fn as_connection(&self) -> Option<&Connection> {
         match self {
             Self::Connection(c) => Some(c),
@@ -837,10 +928,12 @@ impl ListItem {
         }
     }
 
+    /// Whether this row is a connection.
     pub fn is_connection(&self) -> bool {
         matches!(self, Self::Connection(_))
     }
 
+    /// Whether the cursor can rest on this row.
     pub fn is_selectable(&self) -> bool {
         matches!(self, Self::Connection(_) | Self::HiddenWifiConnect)
     }
@@ -2091,6 +2184,7 @@ fn is_inflight_status(message: &str) -> bool {
 // ── Connection editor helpers ─────────────────────────────────────────────────
 
 impl EditorFieldId {
+    /// The field's label.
     pub fn label(self) -> &'static str {
         match self {
             Self::Ssid => "SSID",
@@ -2123,6 +2217,7 @@ impl EditorFieldId {
         }
     }
 
+    /// Whether the field takes typed text.
     pub fn is_text(self) -> bool {
         if self == Self::VpnServiceType {
             return false;
@@ -2150,10 +2245,12 @@ impl EditorFieldId {
         )
     }
 
+    /// Whether the field holds a password.
     pub fn is_secret(self) -> bool {
         matches!(self, Self::Password | Self::VpnPassword)
     }
 
+    /// Whether the field cycles through choices.
     pub fn is_choice(self) -> bool {
         matches!(
             self,
@@ -2165,10 +2262,12 @@ impl EditorFieldId {
         )
     }
 
+    /// Whether the field is on or off.
     pub fn is_toggle(self) -> bool {
         matches!(self, Self::Hidden | Self::Activate | Self::Autoconnect)
     }
 
+    /// Whether the field cannot be changed.
     pub fn is_read_only(self) -> bool {
         self == Self::VpnServiceType
     }
@@ -2722,10 +2821,12 @@ fn demo_connections() -> Vec<ListItem> {
 
 // Expose App state to the ui module without making all fields pub(crate).
 impl App {
+    /// The connection under the cursor, if any.
     pub fn selected_conn(&self) -> Option<&Connection> {
         self.selected_connection()
     }
 
+    /// Whether the cursor is on the hidden-network entry.
     pub fn selected_hidden_wifi(&self) -> bool {
         matches!(self.selected_list_item(), Some(ListItem::HiddenWifiConnect))
     }

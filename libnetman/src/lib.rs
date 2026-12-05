@@ -18,6 +18,7 @@
 //! that can be used with a mock back-end or in tests.
 
 pub mod connection;
+/// The error every fallible call returns.
 pub mod error;
 pub mod vpn_plugins;
 
@@ -25,4 +26,5 @@ pub mod vpn_plugins;
 pub mod nm;
 
 pub use error::Error;
+/// The result of a `libnetman` call.
 pub type Result<T> = std::result::Result<T, Error>;
