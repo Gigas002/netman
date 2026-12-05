@@ -6,6 +6,11 @@ All notable changes to `netman` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- libnetman: the `Network` trait, what a frontend asks of NetworkManager;
+  `NmClient` implements it, and a test can implement it with a fake.
+
 ### Changed
 
 - Dependencies updated within their versions (zbus 6.6); dependabot groups its

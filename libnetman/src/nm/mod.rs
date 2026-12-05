@@ -12,6 +12,7 @@ mod modem;
 mod proxies;
 mod wifi_settings;
 
+use crate::network::Call;
 use crate::vpn_plugins;
 
 use std::collections::HashMap;
@@ -838,6 +839,80 @@ pub(crate) fn security_from_ap(flags: u32, wpa_flags: u32, rsn_flags: u32) -> Wi
 
 #[cfg(feature = "dbus")]
 pub use crate::vpn_plugins::{VpnPluginInfo, list_installed_plugins};
+
+impl crate::network::Network for NmClient {
+    fn state(&self) -> Call<'_, NmState> {
+        Box::pin(self.state())
+    }
+    fn networking_enabled(&self) -> Call<'_, bool> {
+        Box::pin(self.networking_enabled())
+    }
+    fn wireless_enabled(&self) -> Call<'_, bool> {
+        Box::pin(self.wireless_enabled())
+    }
+    fn set_networking_enabled(&self, enabled: bool) -> Call<'_, ()> {
+        Box::pin(self.set_networking_enabled(enabled))
+    }
+    fn set_wireless_enabled(&self, enabled: bool) -> Call<'_, ()> {
+        Box::pin(self.set_wireless_enabled(enabled))
+    }
+    fn connections(&self) -> Call<'_, Vec<NmConn>> {
+        Box::pin(self.connections())
+    }
+    fn request_wifi_scan(&self) -> Call<'_, ()> {
+        Box::pin(self.request_wifi_scan())
+    }
+    fn last_scan(&self) -> Call<'_, i64> {
+        Box::pin(self.last_scan())
+    }
+    fn activate<'a>(&'a self, uuid: &'a str) -> Call<'a, ()> {
+        Box::pin(self.activate(uuid))
+    }
+    fn deactivate<'a>(&'a self, uuid: &'a str) -> Call<'a, ()> {
+        Box::pin(self.deactivate(uuid))
+    }
+    fn add_and_activate_wifi<'a>(
+        &'a self,
+        ssid: &'a str,
+        security: WifiSecurity,
+        password: Option<&'a str>,
+        hidden: bool,
+    ) -> Call<'a, ()> {
+        Box::pin(self.add_and_activate_wifi(ssid, security, password, hidden))
+    }
+    fn connection_profile<'a>(&'a self, uuid: &'a str) -> Call<'a, ConnectionProfile> {
+        Box::pin(self.get_connection_profile(uuid))
+    }
+    fn update_connection_profile<'a>(
+        &'a self,
+        uuid: &'a str,
+        profile: &'a ConnectionProfile,
+    ) -> Call<'a, ()> {
+        Box::pin(self.update_connection_profile(uuid, profile))
+    }
+    fn add_connection_profile<'a>(
+        &'a self,
+        profile: &'a ConnectionProfile,
+        activate: bool,
+    ) -> Call<'a, String> {
+        Box::pin(self.add_connection_profile(profile, activate))
+    }
+    fn import_vpn<'a>(
+        &'a self,
+        plugin_name: &'a str,
+        path: &'a str,
+        activate: bool,
+    ) -> Call<'a, String> {
+        Box::pin(self.import_vpn_from_file(plugin_name, path, activate))
+    }
+    fn delete_connection<'a>(&'a self, uuid: &'a str) -> Call<'a, ()> {
+        Box::pin(self.delete_connection(uuid))
+    }
+    #[cfg(feature = "mobile")]
+    fn send_sim_pin<'a>(&'a self, pin: &'a str) -> Call<'a, ()> {
+        Box::pin(self.send_sim_pin(pin))
+    }
+}
 
 #[cfg(test)]
 mod tests;

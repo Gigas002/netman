@@ -9,3 +9,6 @@ pub mod config;
 pub mod logger;
 pub mod settings;
 pub mod ui;
+
+#[cfg(test)]
+mod testing;

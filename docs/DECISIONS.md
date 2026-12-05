@@ -72,3 +72,12 @@ system's atoms build `ratatui` lines (a label, a key hint, a text field) and its
 the 1600 golden frames stayed identical through the move. **Alternatives**: a widget per
 atom, laid out in rows (pavuc's cards need that; netman's dialogs don't). **Cost**: a
 dialog lays out its own lines.
+
+### The Network port returns boxed futures
+
+**Decision**: `libnetman::Network`'s methods return `Pin<Box<dyn Future + Send>>`
+(`network::Call`), and the app holds `Option<Box<dyn Network>>`. **Why**: a trait with
+`async fn` can't be a trait object, and a generic `App<N>` would spread a type parameter
+through every screen for one implementation and one fake. **Alternatives**: `async fn` in
+the trait with generics; the `async-trait` crate (a dependency for what one type alias
+does). **Cost**: one allocation per call, next to a D-Bus round trip.

@@ -21,9 +21,7 @@ use ratatui::crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use tokio::time;
-#[cfg(feature = "dbus")]
-use tracing::debug;
-use tracing::{info, instrument, warn};
+use tracing::{debug, info, instrument, warn};
 
 use crate::{settings::Settings, ui};
 
@@ -229,13 +227,11 @@ pub struct App {
     pub delete_confirm_prompt: Option<DeleteConfirmPrompt>,
     /// NM's `LastScan` when the user asked for a scan; the scan is done when
     /// it changes.
-    #[cfg(feature = "dbus")]
     scan_pending: Option<i64>,
     /// SIM PIN unlock overlay for locked mobile broadband modems.
     #[cfg(feature = "mobile")]
     pub pin_unlock_prompt: Option<PinUnlockPrompt>,
-    #[cfg(feature = "dbus")]
-    nm: Option<libnetman::nm::NmClient>,
+    nm: Option<Box<dyn libnetman::Network>>,
     state_watcher: StateChangeWaiter,
 }
 
@@ -877,34 +873,20 @@ impl ConnectionEditor {
     }
 }
 
-/// Waits for NM active-connection state change signals when D-Bus is enabled.
+/// Waits for NM active-connection state change signals; never, without NM.
 struct StateChangeWaiter {
-    #[cfg(feature = "dbus")]
     rx: Option<tokio::sync::mpsc::UnboundedReceiver<()>>,
 }
 
 impl StateChangeWaiter {
-    #[cfg(feature = "dbus")]
     fn new(rx: Option<tokio::sync::mpsc::UnboundedReceiver<()>>) -> Self {
         Self { rx }
     }
 
-    #[cfg(not(feature = "dbus"))]
-    fn new() -> Self {
-        Self {}
-    }
-
     async fn wait(&mut self) -> Option<()> {
-        #[cfg(feature = "dbus")]
-        {
-            match self.rx.as_mut() {
-                Some(rx) => rx.recv().await,
-                None => std::future::pending().await,
-            }
-        }
-        #[cfg(not(feature = "dbus"))]
-        {
-            std::future::pending().await
+        match self.rx.as_mut() {
+            Some(rx) => rx.recv().await,
+            None => std::future::pending().await,
         }
     }
 }
@@ -1007,7 +989,7 @@ impl App {
                         scan_pending: None,
                         #[cfg(feature = "mobile")]
                         pin_unlock_prompt: None,
-                        nm: Some(nm),
+                        nm: Some(Box::new(nm)),
                         state_watcher,
                     };
                     let _ = app.refresh().await;
@@ -1037,22 +1019,11 @@ impl App {
             vpn_add_menu: None,
             vpn_import_prompt: None,
             delete_confirm_prompt: None,
-            #[cfg(feature = "dbus")]
             scan_pending: None,
             #[cfg(feature = "mobile")]
             pin_unlock_prompt: None,
-            #[cfg(feature = "dbus")]
             nm: None,
-            state_watcher: {
-                #[cfg(feature = "dbus")]
-                {
-                    StateChangeWaiter::new(None)
-                }
-                #[cfg(not(feature = "dbus"))]
-                {
-                    StateChangeWaiter::new()
-                }
-            },
+            state_watcher: StateChangeWaiter::new(None),
         };
         app.set_items(demo_connections());
         app
@@ -1095,7 +1066,6 @@ impl App {
             return Ok(());
         }
 
-        #[cfg(feature = "dbus")]
         if let Some(nm) = &self.nm {
             self.nm_state = nm.state().await?;
             self.networking_enabled = nm.networking_enabled().await.unwrap_or(true);
@@ -1729,7 +1699,6 @@ impl App {
             return;
         }
 
-        #[cfg(feature = "dbus")]
         if let Some(nm) = &self.nm {
             match nm.delete_connection(&uuid).await {
                 Ok(()) => {
@@ -1744,8 +1713,6 @@ impl App {
                 }
             }
         }
-        #[cfg(not(feature = "dbus"))]
-        let _ = uuid;
     }
 
     fn edit_selected(&mut self) -> Action {
@@ -1777,9 +1744,8 @@ impl App {
     }
 
     async fn on_edit_connection(&mut self, uuid: String) {
-        #[cfg(feature = "dbus")]
         if let Some(nm) = &self.nm {
-            match nm.get_connection_profile(&uuid).await {
+            match nm.connection_profile(&uuid).await {
                 Ok(profile) => {
                     if !profile.is_editable() {
                         self.status_message = Some("This connection type cannot be edited.".into());
@@ -1799,8 +1765,6 @@ impl App {
                 Err(e) => self.status_message = Some(format!("Load failed: {e}")),
             }
         }
-        #[cfg(not(feature = "dbus"))]
-        let _ = uuid;
     }
 
     async fn on_save_connection(&mut self) {
@@ -1813,7 +1777,6 @@ impl App {
             self.connection_editor = None;
             self.status_message = Some("Demo mode — save not available".into());
         } else {
-            #[cfg(feature = "dbus")]
             if let Some(nm) = &self.nm {
                 let result = match editor.mode {
                     EditorMode::Edit => {
@@ -1890,9 +1853,8 @@ impl App {
             return;
         }
 
-        #[cfg(feature = "dbus")]
         if let Some(nm) = &self.nm {
-            match nm.import_vpn_from_file(&plugin_name, &path, activate).await {
+            match nm.import_vpn(&plugin_name, &path, activate).await {
                 Ok(_) => {
                     self.vpn_import_prompt = None;
                     self.status_message = Some(if activate {
@@ -1909,8 +1871,6 @@ impl App {
                 }
             }
         }
-        #[cfg(not(feature = "dbus"))]
-        let _ = (plugin_name, path, activate);
     }
 
     fn open_add_connection_menu(&mut self) -> Action {
@@ -1937,12 +1897,9 @@ impl App {
     }
 
     async fn on_activate(&mut self, uuid: &str) {
-        #[cfg(feature = "dbus")]
         if let Err(e) = self.activate(uuid).await {
             self.status_message = Some(format!("Activation failed: {e}"));
         }
-        #[cfg(not(feature = "dbus"))]
-        let _ = uuid;
     }
 
     #[cfg(feature = "mobile")]
@@ -1953,7 +1910,6 @@ impl App {
             return;
         }
 
-        #[cfg(feature = "dbus")]
         if let Some(nm) = &self.nm {
             match nm.send_sim_pin(&pin).await {
                 Ok(()) => {
@@ -1968,8 +1924,6 @@ impl App {
                 }
             }
         }
-        #[cfg(not(feature = "dbus"))]
-        let _ = pin;
     }
 
     #[cfg(feature = "mobile")]
@@ -1991,12 +1945,9 @@ impl App {
     }
 
     async fn on_deactivate(&mut self, uuid: &str) {
-        #[cfg(feature = "dbus")]
         if let Err(e) = self.deactivate(uuid).await {
             self.status_message = Some(format!("Deactivation failed: {e}"));
         }
-        #[cfg(not(feature = "dbus"))]
-        let _ = uuid;
     }
 
     async fn on_scan(&mut self) {
@@ -2008,7 +1959,6 @@ impl App {
         if !self.wireless_enabled {
             self.status_message = Some("Wi-Fi is disabled.".into());
         } else {
-            #[cfg(feature = "dbus")]
             if let Some(nm) = &self.nm {
                 // Don't wait for the scan: refreshes pick up new networks, and
                 // the status clears once NM's LastScan moves.
@@ -2022,7 +1972,6 @@ impl App {
     }
 
     /// Whether a periodic scan makes sense now: NM is live and Wi-Fi is on.
-    #[cfg(feature = "dbus")]
     fn wants_auto_scan(&self) -> bool {
         !self.demo_mode && self.networking_enabled && self.wireless_enabled
     }
@@ -2030,7 +1979,6 @@ impl App {
     /// A periodic scan: no status message, and a refused request (NM rate
     /// limits scans) is only logged.
     async fn on_auto_scan(&mut self) {
-        #[cfg(feature = "dbus")]
         if self.wants_auto_scan()
             && let Some(nm) = &self.nm
             && let Err(e) = nm.request_wifi_scan().await
@@ -2043,7 +1991,6 @@ impl App {
         if self.demo_mode {
             self.status_message = Some("Demo mode — toggle not available".into());
         } else {
-            #[cfg(feature = "dbus")]
             if let Some(nm) = &self.nm {
                 let enabled = !self.networking_enabled;
                 match nm.set_networking_enabled(enabled).await {
@@ -2066,7 +2013,6 @@ impl App {
         if self.demo_mode {
             self.status_message = Some("Demo mode — toggle not available".into());
         } else {
-            #[cfg(feature = "dbus")]
             if let Some(nm) = &self.nm {
                 let enabled = !self.wireless_enabled;
                 match nm.set_wireless_enabled(enabled).await {
@@ -2099,7 +2045,6 @@ impl App {
             return;
         }
 
-        #[cfg(feature = "dbus")]
         if let Some(nm) = &self.nm {
             match nm
                 .add_and_activate_wifi(&ssid, security, password.as_deref(), hidden)
@@ -2126,11 +2071,8 @@ impl App {
                 }
             }
         }
-        #[cfg(not(feature = "dbus"))]
-        let _ = (ssid, security, password, hidden);
     }
 
-    #[cfg(feature = "dbus")]
     async fn activate(&self, uuid: &str) -> libnetman::Result<()> {
         let Some(nm) = &self.nm else {
             return Ok(());
@@ -2138,7 +2080,6 @@ impl App {
         nm.activate(uuid).await
     }
 
-    #[cfg(feature = "dbus")]
     async fn deactivate(&self, uuid: &str) -> libnetman::Result<()> {
         let Some(nm) = &self.nm else {
             return Ok(());
@@ -2146,7 +2087,6 @@ impl App {
         nm.deactivate(uuid).await
     }
 
-    #[cfg(feature = "dbus")]
     /// Finish a requested scan once NM's `LastScan` differs from the value at
     /// the request (or can't be read, as on NM before 1.12).
     fn note_last_scan(&mut self, last_scan: Option<i64>) {

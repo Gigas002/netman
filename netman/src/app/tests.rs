@@ -209,22 +209,11 @@ fn app_with(connections: Vec<Connection>) -> super::App {
         vpn_add_menu: None,
         vpn_import_prompt: None,
         delete_confirm_prompt: None,
-        #[cfg(feature = "dbus")]
         scan_pending: None,
         #[cfg(feature = "mobile")]
         pin_unlock_prompt: None,
-        #[cfg(feature = "dbus")]
         nm: None,
-        state_watcher: {
-            #[cfg(feature = "dbus")]
-            {
-                super::StateChangeWaiter::new(None)
-            }
-            #[cfg(not(feature = "dbus"))]
-            {
-                super::StateChangeWaiter::new()
-            }
-        },
+        state_watcher: super::StateChangeWaiter::new(None),
     }
 }
 
@@ -287,7 +276,6 @@ fn selection_stays_in_range_when_the_selected_connection_disappears() {
     assert_eq!(app.selected_conn().unwrap().id, "B");
 }
 
-#[cfg(feature = "dbus")]
 #[test]
 fn scanning_status_clears_when_last_scan_moves() {
     let mut app = app_with(vec![]);
@@ -302,7 +290,6 @@ fn scanning_status_clears_when_last_scan_moves() {
     assert_eq!(app.scan_pending, None);
 }
 
-#[cfg(feature = "dbus")]
 #[test]
 fn scanning_status_clears_when_last_scan_is_unavailable() {
     let mut app = app_with(vec![]);
@@ -314,7 +301,6 @@ fn scanning_status_clears_when_last_scan_is_unavailable() {
     assert_eq!(app.status_message, None);
 }
 
-#[cfg(feature = "dbus")]
 #[test]
 fn auto_scan_only_with_nm_and_wifi_on() {
     let mut app = app_with(vec![]);
@@ -494,4 +480,178 @@ fn hidden_wpa2_without_a_password_is_refused() {
             .contains("needs a password")
     );
     assert_eq!(prompt.focused, crate::app::HiddenPromptField::Password);
+}
+
+// ── Actions through the Network port ─────────────────────────────────────────
+
+use crate::testing::{FakeNetwork, block_on};
+
+/// An app on `fake`, showing its connections, refreshed from it once.
+fn live(fake: &FakeNetwork) -> App {
+    let mut app = app_with(fake.0.lock().unwrap().connections.clone());
+    app.nm = Some(Box::new(fake.clone()));
+    block_on(app.refresh()).unwrap();
+    app
+}
+
+/// Moves the cursor down onto the connection named `id`.
+fn select(app: &mut App, id: &str) {
+    for _ in 0..app.items.len() {
+        if app.selected_conn().is_some_and(|c| c.id == id) {
+            return;
+        }
+        press(app, ratatui::crossterm::event::KeyCode::Down);
+    }
+    panic!("{id} is not in the list");
+}
+
+fn run(app: &mut App, keys: &[ratatui::crossterm::event::KeyCode]) {
+    for key in keys {
+        let action = press(app, *key);
+        block_on(app.perform(action));
+    }
+}
+
+#[test]
+fn a_refresh_reads_the_network() {
+    let fake = FakeNetwork::default();
+    {
+        let mut state = fake.0.lock().unwrap();
+        state.nm_state = NmState::Disconnected;
+        state.wireless = false;
+        state.connections = vec![wifi("Home", 80, false)];
+    }
+    let app = live(&fake);
+    assert_eq!(app.nm_state, NmState::Disconnected);
+    assert!(!app.wireless_enabled);
+    assert_eq!(app.selected_conn().unwrap().id, "Home");
+    assert!(fake.calls().is_empty(), "a refresh changes nothing");
+}
+
+#[test]
+fn enter_and_d_activate_and_deactivate_the_selection() {
+    use ratatui::crossterm::event::KeyCode;
+    let fake = FakeNetwork::default();
+    fake.0.lock().unwrap().connections = vec![ethernet("Wired"), wifi("Home", 80, true)];
+    let mut app = live(&fake);
+
+    select(&mut app, "Wired");
+    run(&mut app, &[KeyCode::Enter]);
+    select(&mut app, "Home");
+    run(&mut app, &[KeyCode::Char('d')]);
+
+    assert_eq!(
+        fake.calls(),
+        ["activate uuid-Wired", "deactivate uuid-Home"]
+    );
+}
+
+#[test]
+fn toggling_wifi_asks_the_network_and_says_so() {
+    use ratatui::crossterm::event::KeyCode;
+    let fake = FakeNetwork::default();
+    let mut app = live(&fake);
+
+    run(&mut app, &[KeyCode::Char('w')]);
+
+    assert_eq!(fake.calls(), ["wireless false"]);
+    assert!(!app.wireless_enabled);
+    assert_eq!(app.status_message.as_deref(), Some("Wi-Fi disabled."));
+}
+
+#[test]
+fn a_refused_toggle_reports_the_error() {
+    use ratatui::crossterm::event::KeyCode;
+    let fake = FakeNetwork::default();
+    fake.0.lock().unwrap().refuse = Some("not allowed".into());
+    let mut app = live(&fake);
+
+    run(&mut app, &[KeyCode::Char('n')]);
+
+    assert!(app.networking_enabled, "unchanged when refused");
+    assert_eq!(
+        app.status_message.as_deref(),
+        Some("Toggle failed: operation failed: not allowed")
+    );
+}
+
+#[test]
+fn a_scan_waits_for_last_scan_to_move() {
+    use ratatui::crossterm::event::KeyCode;
+    let fake = FakeNetwork::default();
+    let mut app = live(&fake);
+
+    run(&mut app, &[KeyCode::Char('r')]);
+    assert_eq!(fake.calls(), ["scan"]);
+    assert_eq!(app.scan_pending, Some(100));
+
+    fake.0.lock().unwrap().last_scan = 200;
+    block_on(app.refresh()).unwrap();
+    assert_eq!(app.scan_pending, None);
+}
+
+#[test]
+fn deleting_asks_first_then_deletes() {
+    use ratatui::crossterm::event::KeyCode;
+    let fake = FakeNetwork::default();
+    fake.0.lock().unwrap().connections = vec![ethernet("Wired")];
+    let mut app = live(&fake);
+    select(&mut app, "Wired");
+    let uuid = app.selected_conn().unwrap().uuid.clone();
+
+    run(&mut app, &[KeyCode::Char('D')]);
+    assert!(fake.calls().is_empty(), "nothing before the confirmation");
+    run(&mut app, &[KeyCode::Enter]);
+
+    assert_eq!(fake.calls(), [format!("delete {uuid}")]);
+    assert!(app.delete_confirm_prompt.is_none());
+}
+
+#[test]
+fn editing_reads_the_profile_and_saves_it_back() {
+    use ratatui::crossterm::event::KeyCode;
+    let fake = FakeNetwork::default();
+    {
+        let mut state = fake.0.lock().unwrap();
+        state.connections = vec![ethernet("Wired")];
+        state.profile = Some(ConnectionProfile::Ethernet(EthernetProfile {
+            name: "Wired".into(),
+            autoconnect: true,
+            vpn_secondary: None,
+            ipv4: Ipv4Profile::default(),
+            ipv6: Ipv6Profile::default(),
+            mtu: String::new(),
+            cloned_mac: String::new(),
+        }));
+    }
+    let mut app = live(&fake);
+    select(&mut app, "Wired");
+    let uuid = app.selected_conn().unwrap().uuid.clone();
+
+    run(&mut app, &[KeyCode::Char('e')]);
+    assert!(app.connection_editor.is_some());
+    run(&mut app, &[KeyCode::Enter]);
+
+    assert_eq!(fake.calls(), [format!("update {uuid}")]);
+}
+
+#[test]
+fn an_unreadable_profile_is_reported() {
+    use ratatui::crossterm::event::KeyCode;
+    let fake = FakeNetwork::default();
+    fake.0.lock().unwrap().connections = vec![ethernet("Wired")];
+    let mut app = live(&fake);
+    select(&mut app, "Wired");
+
+    run(&mut app, &[KeyCode::Char('e')]);
+
+    assert!(app.connection_editor.is_none());
+    assert!(
+        app.status_message
+            .as_deref()
+            .unwrap_or("")
+            .contains("connection not found"),
+        "{:?}",
+        app.status_message
+    );
 }

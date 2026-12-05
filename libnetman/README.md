@@ -12,5 +12,6 @@ May depend on: no workspace crate; restricted libraries: `zbus`
 | ------ | ---- |
 | `connection` | `Connection` and its kinds, `NmState`, `Connectivity`; `profile`: the editable profiles |
 | `nm` | `NmClient`: NetworkManager (and ModemManager) over D-Bus |
+| `network` | The `Network` port, which `NmClient` implements, so frontends are tested against a fake |
 | `vpn_plugins` | The VPN plugins NetworkManager has installed |
 | `error` | `Error`: what a call can fail with |

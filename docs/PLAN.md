@@ -61,7 +61,7 @@ Unchanged: [README.md](../README.md).
       crate READMEs.
 - [x] 1.3 `netman-tui-ui`: tokens, atoms, molecules, each tested on its own; the views
       draw with it. Done when the 1600 frames are identical.
-- [ ] 1.4 `libnetman::Network`; the app performs its actions through it.
+- [x] 1.4 `libnetman::Network`; the app performs its actions through it.
 - [ ] 1.5 The loop with its ports in `ui/`, `screens/connections` as state + view model +
       view, `widgets/`, the fakes. Done when the frames and logs are identical.
 - [ ] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
@@ -76,3 +76,6 @@ Unchanged: [README.md](../README.md).
   files go in 1.5.
 - 1.3: the 1600 frames and 320 action logs are identical. Published before `netman`,
   which needs it (`deploy.yml`); its own coverage flag (`test.yml`).
+- 1.4: the app holds `Option<Box<dyn Network>>`; only connecting stays behind `dbus`, so
+  its 17 other gates went. 8 tests drive the keys against `FakeNetwork`. The frames and
+  logs are identical at all three feature levels (1920 files each).

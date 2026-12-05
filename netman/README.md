@@ -10,5 +10,6 @@ May depend on: `libnetman`, `netman-tui-ui`; restricted libraries: `clap`, `rata
 | Module | What |
 | ------ | ---- |
 | `cli`, `config`, `settings`, `logger` | The flags, the TOML file, the settings resolved from both, logging |
-| `app` | The state, the keys and the actions they run |
+| `app` | The state, the keys and the actions they run, through `libnetman::Network` |
+| `testing` | Fakes at the ports (tests only) |
 | `ui` | Drawing the state, with `netman-tui-ui`'s pieces |
