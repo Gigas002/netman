@@ -20,6 +20,7 @@ All notable changes to `netman` are documented here.
 - netman's code is layered: one screen (state, view model, view), its widgets,
   and a loop over ports tested without a terminal or a bus; nothing on screen
   changed.
+- Release builds are stripped of symbols.
 - An idle netman uses less CPU: it waits for input instead of polling the
   terminal 20 times a second, and redraws only when something changed
   (idle CPU 1.4 % to 0.2 % against a mock NM).

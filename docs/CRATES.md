@@ -4,11 +4,10 @@ Every crate of netman, what it may depend on and what it owns. **This structure 
 rule**: a change to it needs a reason, the user's agreement, and lands here first. The
 template's `scripts/check_crates.py` (the `crates` gate) checks every manifest against the
 table and the diagram below. The layers and why they exist are in
-[ARCHITECTURE.md](ARCHITECTURE.md) §1 and §14; what the code doesn't follow yet is in its
-§0, "Migration pending".
+[ARCHITECTURE.md](ARCHITECTURE.md) §1 and §14; how they map onto this repository, its §0.
 
-The crates sit at the repository root, each in the folder of its name (planned ones
-included), not in `crates/`.
+The crates sit at the repository root, each in the folder of its name, not in
+`crates/`.
 
 ## The graph
 
@@ -57,7 +56,7 @@ flowchart TD
 
 | Crate | Layer | Owns | Never |
 | ----- | ----- | ---- | ----- |
-| `libnetman` | Domain and use cases | Connection types and NetworkManager over D-Bus (behind `dbus`), VPN plugins; headless | the terminal |
+| `libnetman` | Domain and use cases | Connection types, the `Network` port and NetworkManager over D-Bus (behind `dbus`), VPN plugins; headless | the terminal |
 | `netman-tui-ui` | Design system | The terminal's look: `tokens/` (the theme), `atoms/`, `molecules/`, from plain values | domain types; it never depends on a workspace crate |
 | `netman` | Frontend | The binary: cli, config, settings, logger, the loop, screens (state, view model, view) and widgets | D-Bus code |
 

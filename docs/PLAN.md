@@ -64,7 +64,7 @@ Unchanged: [README.md](../README.md).
 - [x] 1.4 `libnetman::Network`; the app performs its actions through it.
 - [x] 1.5 The loop with its ports in `ui/`, `screens/connections` as state + view model +
       view, `widgets/`, the fakes. Done when the frames and logs are identical.
-- [ ] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
+- [x] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
       Migration pending emptied.
 
 ## Progress
@@ -82,3 +82,7 @@ Unchanged: [README.md](../README.md).
 - 1.5: the frames and logs are identical at all three feature levels. The binary, run in
   a pseudo-terminal with no system bus (so the demo, never the machine's NetworkManager):
   the list, help, the add menu and the scan message show, and `q` exits 0. 92 tests.
+- 1.6: `scripts/gates.sh` passes with the `crates` gate ("3 crates follow
+  docs/CRATES.md"); `stress.sh 20`: 20 x 5 binaries, no failures. Release builds are
+  stripped (`[profile.release]`). The packaging dry run (`cargo publish --dry-run`) was
+  not run.
