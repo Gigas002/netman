@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [netman, libnetman]
+        package: [netman, libnetman, netman-tui-ui]
 
     name: codecov (${{ matrix.package }})
     runs-on: ubuntu-latest

@@ -1,5 +1,5 @@
 [workspace]
-members = ["libnetman", "netman"]
+members = ["libnetman", "netman", "netman-tui-ui"]
 resolver = "3"
 
 [workspace.package]
@@ -8,6 +8,13 @@ license = "GPL-3.0-only"
 keywords = ["tui", "networkmanager", "networking", "linux", "dbus"]
 repository = "https://github.com/Gigas002/netman"
 version = "0.2.0"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[profile.release]
+strip = true
 
 [workspace.dependencies]
 # Shared across library and binary

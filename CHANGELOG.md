@@ -6,8 +6,21 @@ All notable changes to `netman` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- libnetman: the `Network` trait, what a frontend asks of NetworkManager;
+  `NmClient` implements it, and a test can implement it with a fake.
+
 ### Changed
 
+- Dependencies updated within their versions (zbus 6.6); dependabot groups its
+  updates into one weekly pull request.
+- The terminal's look (colors, dialogs, menus, the help) is a crate of its own,
+  `netman-tui-ui`, published with netman; nothing on screen changed.
+- netman's code is layered: one screen (state, view model, view), its widgets,
+  and a loop over ports tested without a terminal or a bus; nothing on screen
+  changed.
+- Release builds are stripped of symbols.
 - An idle netman uses less CPU: it waits for input instead of polling the
   terminal 20 times a second, and redraws only when something changed
   (idle CPU 1.4 % to 0.2 % against a mock NM).

@@ -11,6 +11,7 @@
 //! - [`connection`]: domain types for network connections, devices, and access
 //!   points.
 //! - [`error`]: unified error type.
+//! - [`network`]: the `Network` port a frontend calls; [`nm`]'s `NmClient` implements it.
 //! - [`nm`] *(feature = `dbus`)*: live NetworkManager interaction via D-Bus.
 //! - Mobile broadband types and NM modem integration *(feature = `mobile`)*.
 //!
@@ -18,11 +19,15 @@
 //! that can be used with a mock back-end or in tests.
 
 pub mod connection;
+/// The error every fallible call returns.
 pub mod error;
+pub mod network;
 pub mod vpn_plugins;
 
 #[cfg(feature = "dbus")]
 pub mod nm;
 
 pub use error::Error;
+pub use network::Network;
+/// The result of a `libnetman` call.
 pub type Result<T> = std::result::Result<T, Error>;

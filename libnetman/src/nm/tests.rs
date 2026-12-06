@@ -122,6 +122,24 @@ async fn activate_sends_object_paths() {
 }
 
 #[tokio::test]
+async fn the_network_port_reaches_networkmanager() {
+    let (fake, nm) = FakeNm::start().await;
+    let path = fake.add_connection(wifi_settings("Home", "u-home")).await;
+    let network: &dyn crate::Network = &nm;
+
+    network.activate("u-home").await.expect("activate");
+    let conns = network.connections().await.expect("connections");
+    network.deactivate("u-home").await.expect("deactivate");
+
+    assert_eq!(conns[0].status, ConnectionStatus::Active);
+    assert_eq!(
+        fake.calls_to("ActivateConnection"),
+        [format!("ActivateConnection {path} / /")]
+    );
+    assert_eq!(fake.calls_to("DeactivateConnection").len(), 1);
+}
+
+#[tokio::test]
 async fn deactivate_sends_object_path() {
     let (fake, nm) = FakeNm::start().await;
     fake.add_connection(wifi_settings("Home", "u-home")).await;

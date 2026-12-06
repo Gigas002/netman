@@ -1,83 +1,143 @@
-// UI rendering tests: verify key helper functions produce expected output
-// without requiring a live terminal (no frame rendering here).
+use std::io;
 
-use libnetman::connection::WifiInfo;
-use libnetman::connection::{WifiMode, WifiSecurity};
+use libnetman::connection::{ConnectionKind, ConnectionStatus, NmState};
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-#[test]
-fn strength_bar_boundaries() {
-    let make_wifi = |strength| WifiInfo {
-        ssid: "test".into(),
-        strength,
-        security: WifiSecurity::None,
-        frequency: None,
-        bssid: None,
-        mode: WifiMode::Infrastructure,
+use super::events::Wake;
+use super::{Ports, run};
+use crate::screens::connections::ConnectionsScreen;
+use crate::testing::{FakeNetwork, ScriptedEvents, block_on};
+
+fn key(c: char) -> Wake {
+    Wake::Key(KeyCode::Char(c), KeyModifiers::NONE)
+}
+
+/// Runs the loop over `wakes` on `network`; returns its result and the frames drawn,
+/// each as the screen's status message.
+fn drive(
+    screen: &mut ConnectionsScreen,
+    network: Option<&FakeNetwork>,
+    wakes: Vec<Wake>,
+) -> (anyhow::Result<()>, Vec<Option<String>>) {
+    let mut events = ScriptedEvents::new(wakes);
+    let mut frames = Vec::new();
+    let mut draw = |screen: &ConnectionsScreen| -> io::Result<()> {
+        frames.push(screen.status_message.clone());
+        Ok(())
     };
+    let result = block_on(run(
+        screen,
+        Ports {
+            network: network.map(|n| n as &dyn libnetman::Network),
+            events: &mut events,
+            draw: &mut draw,
+        },
+    ));
+    (result, frames)
+}
 
-    let full = make_wifi(100);
-    let empty = make_wifi(0);
-    assert_eq!(full.strength_bar(), "████");
-    assert_eq!(empty.strength_bar(), "░░░░");
-
-    for s in [25u8, 50, 75, 99] {
-        let w = make_wifi(s);
-        let bar = w.strength_bar();
-        assert_eq!(bar.chars().count(), 4, "bar must be 4 chars wide at {s}%");
+fn wired() -> libnetman::connection::Connection {
+    libnetman::connection::Connection {
+        id: "Wired".into(),
+        uuid: "u-wired".into(),
+        kind: ConnectionKind::Ethernet,
+        status: ConnectionStatus::Inactive,
+        ip4: None,
+        ip6: None,
+        device: Some("eth0".into()),
+        saved: true,
     }
 }
 
-fn buffer_text(buffer: &ratatui::buffer::Buffer) -> String {
-    buffer.content().iter().map(|cell| cell.symbol()).collect()
+#[test]
+fn q_quits_after_drawing_once_per_wake() {
+    let mut screen = ConnectionsScreen::demo(true);
+    let (result, frames) = drive(&mut screen, None, vec![Wake::Other, key('j'), key('q')]);
+    assert!(result.is_ok());
+    assert_eq!(frames.len(), 3);
 }
 
 #[test]
-fn help_overlay_shows_every_line_on_a_normal_terminal() {
-    let backend = ratatui::backend::TestBackend::new(80, 40);
-    let mut terminal = ratatui::Terminal::new(backend).unwrap();
-
-    terminal
-        .draw(|frame| super::render_help_overlay(frame, frame.area()))
-        .unwrap();
-
-    // The last section was cut off by a fixed 20-row box.
-    let text = buffer_text(terminal.backend().buffer());
-    assert!(text.contains("Force quit"));
-}
-
-#[test]
-fn help_overlay_fits_a_tiny_terminal() {
-    for (w, h) in [(10, 3), (20, 10), (1, 1), (0, 0)] {
-        let backend = ratatui::backend::TestBackend::new(w, h);
-        let mut terminal = ratatui::Terminal::new(backend).unwrap();
-        terminal
-            .draw(|frame| super::render_help_overlay(frame, frame.area()))
-            .unwrap();
+fn a_tick_refreshes_from_the_network() {
+    let fake = FakeNetwork::default();
+    {
+        let mut state = fake.0.lock().unwrap();
+        state.nm_state = NmState::Connecting;
+        state.connections = vec![wired()];
     }
-}
-
-fn draw_hidden_prompt(prompt: &crate::app::HiddenNetworkPrompt) -> String {
-    let backend = ratatui::backend::TestBackend::new(80, 30);
-    let mut terminal = ratatui::Terminal::new(backend).unwrap();
-    terminal
-        .draw(|frame| super::hidden_network_prompt::render(frame, frame.area(), prompt))
-        .unwrap();
-    buffer_text(terminal.backend().buffer())
+    let mut screen = ConnectionsScreen::live(true);
+    let (_, _) = drive(&mut screen, Some(&fake), vec![Wake::Tick, key('q')]);
+    assert_eq!(screen.nm_state, NmState::Connecting);
+    assert!(
+        screen
+            .items
+            .iter()
+            .any(|i| i.as_connection().is_some_and(|c| c.id == "Wired"))
+    );
 }
 
 #[test]
-fn hidden_prompt_shows_security_and_every_line() {
-    let mut prompt = crate::app::HiddenNetworkPrompt::new();
-    prompt.error = Some("WPA2 needs a password".into());
-    let text = draw_hidden_prompt(&prompt);
-    assert!(text.contains("Security"));
-    assert!(text.contains("WPA2"));
-    assert!(text.contains("Password"));
-    // The last hint line fits inside the box with an error showing.
-    assert!(text.contains("show/hide password"));
+fn keys_run_their_action_through_the_network() {
+    let fake = FakeNetwork::default();
+    fake.0.lock().unwrap().connections = vec![wired()];
+    let mut screen = ConnectionsScreen::live(true);
+    let wakes = vec![
+        Wake::Tick,
+        Wake::Key(KeyCode::Down, KeyModifiers::NONE),
+        Wake::Key(KeyCode::Enter, KeyModifiers::NONE),
+        key('q'),
+    ];
+    let (result, _) = drive(&mut screen, Some(&fake), wakes);
+    assert!(result.is_ok());
+    assert_eq!(fake.calls(), ["activate u-wired"]);
+}
 
-    prompt.security = WifiSecurity::Owe;
-    let text = draw_hidden_prompt(&prompt);
-    assert!(text.contains("OWE"));
-    assert!(text.contains("No password"));
+#[test]
+fn a_state_change_clears_an_in_flight_status() {
+    let fake = FakeNetwork::default();
+    let mut screen = ConnectionsScreen::live(true);
+    screen.status_message = Some("Activating…".into());
+    let (_, frames) = drive(&mut screen, Some(&fake), vec![Wake::StateChanged, key('q')]);
+    assert_eq!(frames, [Some("Activating…".into()), None]);
+}
+
+#[test]
+fn pasted_text_reaches_the_open_field() {
+    let mut screen = ConnectionsScreen::demo(true);
+    screen.hidden_network_prompt = Some(crate::screens::connections::HiddenNetworkPrompt::new());
+    let (_, _) = drive(
+        &mut screen,
+        None,
+        vec![Wake::Paste("Cafe".into()), Wake::Failed("x".into())],
+    );
+    assert_eq!(screen.hidden_network_prompt.unwrap().ssid.text(), "Cafe");
+}
+
+#[test]
+fn broken_input_ends_the_loop_with_its_error() {
+    let mut screen = ConnectionsScreen::demo(true);
+    let (result, frames) = drive(
+        &mut screen,
+        None,
+        vec![Wake::Failed("terminal input closed".into())],
+    );
+    assert_eq!(result.unwrap_err().to_string(), "terminal input closed");
+    assert_eq!(frames.len(), 1);
+}
+
+#[test]
+fn a_failed_draw_ends_the_loop() {
+    let mut screen = ConnectionsScreen::demo(true);
+    let mut events = ScriptedEvents::new([key('j')]);
+    let mut draw = |_: &ConnectionsScreen| -> io::Result<()> { Err(io::Error::other("gone")) };
+    let result = block_on(run(
+        &mut screen,
+        Ports {
+            network: None,
+            events: &mut events,
+            draw: &mut draw,
+        },
+    ));
+    assert_eq!(result.unwrap_err().to_string(), "gone");
+    assert_eq!(events.0.len(), 1, "nothing was read after the failed draw");
 }

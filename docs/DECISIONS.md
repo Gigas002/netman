@@ -1,0 +1,95 @@
+# Decisions
+
+Why netman is the way it is. One entry per decision: dependencies above all
+(ARCHITECTURE.md §10.2), but also layouts, formats and trade-offs a newcomer would
+question. Newest last. When a decision is reversed, add a new entry and point the old one
+to it; don't delete history.
+
+Format:
+
+```markdown
+## <YYYY-MM-DD> <short title>
+
+**Decision**: <what>. **Why**: <the reason, the constraint>. **Alternatives**: <what else
+was considered, and why not>. **Cost**: <weight, binary size, lock-in>, if any.
+```
+
+---
+
+## 2026-12-05 The target architecture, from the rust template
+
+### Layers and crate rules
+
+**Decision** (the user, through the QA selector): netman follows the rust template's
+layers (ARCHITECTURE.md §1.1): `libnetman` holds the domain and the use cases together
+(one frontend shares them, so a separate use-case crate would add nothing yet); the look
+is the design system `netman-tui-ui`. The crate rules are [CRATES.md](CRATES.md), checked
+by the template's `scripts/check_crates.py`; the crates stay at the repository root and
+keep their names. **Why**: the frontends only read input and draw, so behaviour is the
+same everywhere and tested without a UI; the compiler enforces the boundaries.
+**Alternatives**: moving every crate into `crates/` (path churn for CI and packaging), a
+use-case crate in every repository (busywork for one frontend). **Cost**: the refactor in
+ARCHITECTURE.md §0.
+
+### UI: design system, screens as state + view model + view
+
+**Decision** (the user): the UI's look lives in its own design system crate (tokens, atoms,
+molecules; plain values, no domain), and each screen is state, a pure view model and a pure
+view; widgets are props and render (ARCHITECTURE.md §4.1). **Why**: what a screen says is
+tested without a terminal, its layout from a view model built by hand; the look is set in
+one place. **Alternatives**: a design-system module inside the frontend (nothing stops
+domain types leaking in), draw functions reading state directly (every test through the
+screen).
+
+### Fakes at ports, no mock library
+
+**Decision**: what tests can't use for real (time, input, a terminal, a service) sits behind
+a port with a hand-written fake (ARCHITECTURE.md §7.7). **Why**: mocks pin how code works
+inside and break on every refactor; fakes are asserted on results.
+
+### Questions through the QA selector, up front
+
+**Decision** (the user): agents ask every open question before a job, in the question
+selector, each option with its pros and cons, the recommended one first (AGENTS.md rule
+9); a point enters the docs only once agreed there (rule 12). **Why**: the user decides
+what matters once, with the trade-offs in view, instead of finding a guess in the code.
+
+### Dependabot: one grouped pull request
+
+**Decision** (the user): dependabot groups every Cargo update, majors included, into one
+weekly pull request, and every GitHub Actions update into another. **Why**: one pull
+request a week to review, and the lockfile moves as a whole. **Alternatives**: majors in
+pull requests of their own (more pull requests). **Cost**: a major that breaks the build
+holds the whole group until it's fixed in that pull request.
+
+## 2026-12-06
+
+### netman-tui-ui's atoms are lines
+
+**Decision**: netman's views draw lines of text inside centred dialogs, so the design
+system's atoms build `ratatui` lines (a label, a key hint, a text field) and its molecules
+(the dialog, the help, a menu) draw them. **Why**: it is how every dialog is made today;
+the 1600 golden frames stayed identical through the move. **Alternatives**: a widget per
+atom, laid out in rows (pavuc's cards need that; netman's dialogs don't). **Cost**: a
+dialog lays out its own lines.
+
+### The Network port returns boxed futures
+
+**Decision**: `libnetman::Network`'s methods return `Pin<Box<dyn Future + Send>>`
+(`network::Call`), and the app holds `Option<Box<dyn Network>>`. **Why**: a trait with
+`async fn` can't be a trait object, and a generic `App<N>` would spread a type parameter
+through every screen for one implementation and one fake. **Alternatives**: `async fn` in
+the trait with generics; the `async-trait` crate (a dependency for what one type alias
+does). **Cost**: one allocation per call, next to a D-Bus round trip.
+
+### The loop wakes on one Events port; actions take the network
+
+**Decision**: `ui::run` waits on `ui::events::Events`, which yields one `Wake` (a tick, a
+state change, the scan timer, a key, a paste, a failure); the real one is a `tokio::select!`
+over the timers and the input thread (`app::events`). The screen holds no client: its
+actions take `Option<&dyn Network>`. **Why**: the loop and every action are tested with
+`ScriptedEvents` and `FakeNetwork`, no terminal or bus; the screen stays state.
+**Alternatives**: one port per source (the loop would re-implement the select for tests);
+the screen returning requests for the loop to run (pavuc, abar), a rewrite of every
+action's error handling for no change on screen. **Cost**: an action's code reads the
+network it is handed rather than its own.

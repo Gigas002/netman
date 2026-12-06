@@ -12,7 +12,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   BINARY_CRATES: '["netman"]'
-  PUBLISH_CRATES: '["libnetman", "netman"]'
+  PUBLISH_CRATES: '["libnetman", "netman-tui-ui", "netman"]'
 
 jobs:
   configure:

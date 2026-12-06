@@ -8,19 +8,16 @@ fn load_returns_none_for_nonexistent_file() {
 }
 
 #[test]
-fn load_returns_none_when_path_is_none_and_no_xdg_file() {
-    // Point XDG_CONFIG_HOME somewhere that definitely has no netman config.
-    // SAFETY: single-threaded test; no other thread reads the env variable.
-    unsafe {
-        std::env::set_var("XDG_CONFIG_HOME", "/tmp/netman-test-no-such-dir-xdg");
-    }
-    let result = load(None);
-    // SAFETY: restoring; see above.
-    unsafe {
-        std::env::remove_var("XDG_CONFIG_HOME");
-    }
-    assert!(result.is_ok());
-    assert!(result.unwrap().is_none());
+fn the_default_path_follows_xdg_then_home() {
+    assert_eq!(
+        default_path_from(Some("/xdg".into()), Some("/home/u".into())),
+        Some(PathBuf::from("/xdg/netman/config.toml"))
+    );
+    assert_eq!(
+        default_path_from(None, Some("/home/u".into())),
+        Some(PathBuf::from("/home/u/.config/netman/config.toml"))
+    );
+    assert_eq!(default_path_from(None, None), None);
 }
 
 #[test]

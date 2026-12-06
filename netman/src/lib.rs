@@ -7,5 +7,10 @@ pub mod app;
 pub mod cli;
 pub mod config;
 pub mod logger;
+pub mod screens;
 pub mod settings;
 pub mod ui;
+pub mod widgets;
+
+#[cfg(test)]
+mod testing;
