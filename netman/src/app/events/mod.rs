@@ -62,7 +62,8 @@ impl Events for TerminalEvents {
     }
 }
 
-/// Waits for NM active-connection state change signals; never, without NM.
+/// Waits for NM active-connection state change signals; never, without NM or once its
+/// watcher ended.
 struct StateChangeWaiter {
     rx: Option<tokio::sync::mpsc::UnboundedReceiver<()>>,
 }
@@ -72,9 +73,17 @@ impl StateChangeWaiter {
         Self { rx }
     }
 
+    /// The next state change; `None` once, when the channel closes (its watcher ended),
+    /// then never again: a closed channel would answer at once, every time.
     async fn wait(&mut self) -> Option<()> {
         match self.rx.as_mut() {
-            Some(rx) => rx.recv().await,
+            Some(rx) => {
+                let changed = rx.recv().await;
+                if changed.is_none() {
+                    self.rx = None;
+                }
+                changed
+            }
             None => std::future::pending().await,
         }
     }

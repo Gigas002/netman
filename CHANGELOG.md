@@ -30,6 +30,8 @@ All notable changes to `netman` are documented here.
 
 ### Fixed
 
+- When the system bus connection's signal stream ends, netman no longer redraws in a busy
+  loop; it goes on refreshing on its timer.
 - Connecting, disconnecting, connecting to a new network and saving an edited
   profile failed against NetworkManager: object paths were sent as strings, and
   `Update2` was called without its `args` parameter, so NM rejected the calls
