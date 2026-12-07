@@ -162,3 +162,17 @@ than the machine's NetworkManager, start a private bus and
 `bwrap --dev-bind / / --tmpfs /run/dbus --setenv DBUS_SYSTEM_BUS_ADDRESS <the
 private bus>`, so it can't reach the real one even if the variable is lost.
 `dbus-monitor` on the private bus counts the calls behind §3.
+
+## 9. Audit pass after the architecture refactor (2026-12-07)
+
+Covers what the refactor wrote or moved: the `Network` port, the connections screen's
+actions, the loop over one `Events` port; and a re-check of what reaches the terminal and
+the logs. Gates green at the three feature levels (140, 177 and 187 tests);
+`scripts/stress.sh 20`: 20 × 5 binaries, 0 failures; coverage 66.02 % of lines. Never run
+against the real NetworkManager.
+
+| Finding | Severity | Status |
+| ------- | -------- | ------ |
+| Once the bus's signal stream ended, the closed state-change channel answered every wait at once, and the loop redrew in a busy loop. The waiter reports the close once and then waits forever. | medium | Fixed (eb831d8) |
+| CI's deny workflow checked licenses only; the gates check everything. | low | Fixed (9e69000) |
+| SSIDs and connection names, which anyone in radio range can choose, reach the terminal only through ratatui, which drops control characters; netman prints nothing else. Passwords go to NetworkManager over D-Bus and are never logged. | — | OK |
