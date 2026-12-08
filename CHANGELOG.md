@@ -6,6 +6,8 @@ All notable changes to `netman` are documented here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Added
 
 - libnetman: the `Network` trait, what a frontend asks of NetworkManager;
