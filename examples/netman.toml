@@ -15,8 +15,9 @@
 # file = "/var/log/netman.log"
 
 [ui]
-# How often (milliseconds) the UI polls NetworkManager for state changes.
-# tick_rate = 1000
+# Fallback refresh interval (milliseconds). Live updates arrive via D-Bus
+# signals from NetworkManager; this timer is a safety-net resync when idle.
+# tick_rate = 30000
 
 # Show the connection detail panel on the right by default.
 # Toggle at runtime with Tab or p.

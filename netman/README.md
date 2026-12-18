@@ -10,7 +10,7 @@ May depend on: `libnetman`, `netman-tui-ui`; restricted libraries: `clap`, `rata
 | Module | What |
 | ------ | ---- |
 | `cli`, `config`, `settings`, `logger` | The flags, the TOML file, the settings resolved from both, logging |
-| `ui` | The loop over its ports: NetworkManager (`libnetman::Network`) and `events::Events` (ticks, state changes, the scan timer, keys) |
+| `ui` | The loop over its ports: NetworkManager (`libnetman::Network`) and `events::Events` (debounced network signals, fallback ticks, the scan timer, keys) |
 | `screens::connections` | The one screen: state and keys (`mod.rs`), dialogs, the editor, `actions` (through the network), `view_model`, `view` |
 | `widgets` | The screen's pieces as `netman-tui-ui` dialogs, menus and lines: the list, the details, the status, each dialog, the keys |
 | `app` | Start-up: connecting (or the demo), the terminal's setup and restore, the real events |

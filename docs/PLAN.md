@@ -67,6 +67,28 @@ Unchanged: [README.md](../README.md).
 - [x] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
       Migration pending emptied.
 
+### 2. Signals instead of polling
+
+Close the remaining idle-cost item in [AUDIT.md](AUDIT.md) (§3, §7): drive refreshes from
+NetworkManager (and, under `mobile`, ModemManager) D-Bus signals over `zbus` instead of
+1 s polling, keeping `tick_rate` as a slow fallback (default 30 000 ms).
+
+Asked (the user, 2026-12-18, QA selector): keep `--tick-rate` / `[ui] tick_rate` as a
+fallback poll with the default raised from 1000 ms to 30000 ms; subscribe via `zbus` to
+all relevant NetworkManager signals (state, radios, active connections, devices, saved
+profiles, IP configs, scan completion, AP added/removed, AP signal strength) plus
+ModemManager signals under `mobile`, debounced.
+
+- [x] 2.1 `libnetman`: `NetworkEvent` (`ActiveStateChanged`, `Changed`) in `network/`,
+      `nm/watch/` subscribing over `zbus` (`path_namespace` match rules + property-level
+      signal filtering ignoring noisy fields such as `LastSeen`, `Bitrate`,
+      `Device.Statistics`), `NmClient::watch_changes`, unit tests and `FakeNm` signal tests.
+- [x] 2.2 `netman`: `Wake::NetworkChanged` in `ui/`, fixed-window debounced
+      `NetworkEventWaiter` (150 ms) and delayed first fallback tick in `app/events/`,
+      default `tick_rate` raised to 30 000 ms, docs (`README.md`, `examples/netman.toml`,
+      `CHANGELOG.md`, `docs/AUDIT.md`), unit/integration tests, and before/after idle
+      measurement against an isolated private bus + mock NM.
+
 ## Progress
 
 - 1.1 051644a: lockfile only; every direct dependency was on its latest major.
@@ -86,3 +108,13 @@ Unchanged: [README.md](../README.md).
   docs/CRATES.md"); `stress.sh 20`: 20 x 5 binaries, no failures. Release builds are
   stripped (`[profile.release]`). The packaging dry run (`cargo publish --dry-run`) was
   not run.
+- 2.1 (9bdd6bae): added `NetworkEvent` (`ActiveStateChanged`, `Changed`) in `libnetman::network`,
+  `libnetman/src/nm/watch/` using `zbus` `path_namespace` match rules + property-level
+  filtering, and `NmClient::watch_changes` (keeping `watch_active_state_changes`).
+  All gates pass; `stress.sh 20`: 20 x 5 binaries, 0 failures.
+- 2.2: wired `TerminalEvents` to `NmClient::watch_changes` with a 150 ms cancel-safe
+  debounce window (`ActiveStateChanged` beats `Changed`), added `Wake::NetworkChanged`,
+  delayed the first fallback tick, raised default `tick_rate` to 30 000 ms, and updated
+  docs. Measured against an isolated private `dbus-daemon` mock NM (3 × 10 s idle):
+  D-Bus calls 720 → 0, ctx switches 62.2/s → 0.0/s, CPU 0.2 % → 0.0 %, output
+  0.02 → 0.00 KiB/s; live `PropertiesChanged` signal updated the pty screen immediately.

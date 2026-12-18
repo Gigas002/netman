@@ -16,7 +16,7 @@ fn defaults_when_no_args_and_no_config() {
     let s = resolve(cli(&[]), empty_config());
     assert_eq!(s.log_level, "warn");
     assert!(s.log_file.is_none());
-    assert_eq!(s.tick_rate, 1000);
+    assert_eq!(s.tick_rate, 30_000);
     assert!(s.show_detail);
     assert!(s.auto_scan);
     assert_eq!(s.scan_interval, 30);
@@ -48,15 +48,15 @@ fn cli_verbose_beats_config_log_level() {
 }
 
 #[test]
-fn cli_tick_rate_of_1000_beats_config() {
+fn cli_tick_rate_matching_default_beats_config() {
     let mut cfg = FileConfig::default();
     cfg.ui.tick_rate = Some(200);
-    let s = resolve(cli(&["--tick-rate", "1000"]), Some(cfg));
-    assert_eq!(s.tick_rate, 1000);
+    let s = resolve(cli(&["--tick-rate", "30000"]), Some(cfg));
+    assert_eq!(s.tick_rate, 30_000);
 }
 
 #[test]
-fn cli_tick_rate_not_1000_beats_config() {
+fn cli_tick_rate_non_default_beats_config() {
     let mut cfg = FileConfig::default();
     cfg.ui.tick_rate = Some(200);
     let s = resolve(cli(&["--tick-rate", "500"]), Some(cfg));

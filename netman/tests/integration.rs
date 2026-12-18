@@ -16,7 +16,7 @@ fn full_settings_pipeline_no_config() {
     let cfg = config::load(None).expect("load should not fail");
     let settings = settings::resolve(opts, cfg);
     assert_eq!(settings.log_level, "debug");
-    assert_eq!(settings.tick_rate, 1000);
+    assert_eq!(settings.tick_rate, 30_000);
 }
 
 #[test]

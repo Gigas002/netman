@@ -8,7 +8,7 @@ pub mod events;
 use std::io;
 
 use anyhow::Result;
-use libnetman::Network;
+use libnetman::{Network, NetworkEvent};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::crossterm::{
@@ -26,13 +26,13 @@ use events::TerminalEvents;
 /// Run the TUI application, blocking until the user exits.
 #[instrument(skip(settings))]
 pub async fn run(settings: Settings) -> Result<()> {
-    let (mut screen, network, state_changes) = connect(&settings).await;
+    let (mut screen, network, network_events) = connect(&settings).await;
 
     let mut terminal = TerminalGuard::enter()?;
 
     info!("netman started");
 
-    let mut events = TerminalEvents::new(&settings, state_changes);
+    let mut events = TerminalEvents::new(&settings, network_events);
     let mut draw = |screen: &ConnectionsScreen| -> io::Result<()> {
         terminal.draw(|frame| view::draw(frame, &view_model::build(screen, frame.area())))?;
         Ok(())
@@ -48,22 +48,22 @@ pub async fn run(settings: Settings) -> Result<()> {
     .await
 }
 
-/// The screen, NetworkManager and its state-change signals; the demo, with neither, when
+/// The screen, NetworkManager and its change signals; the demo, with neither, when
 /// NetworkManager isn't there (or the `dbus` feature is off).
 async fn connect(
     settings: &Settings,
 ) -> (
     ConnectionsScreen,
     Option<Box<dyn Network>>,
-    Option<UnboundedReceiver<()>>,
+    Option<UnboundedReceiver<NetworkEvent>>,
 ) {
     #[cfg(feature = "dbus")]
     match libnetman::nm::NmClient::connect().await {
         Ok(nm) => {
-            let state_changes = nm.watch_active_state_changes().await.ok();
+            let network_events = nm.watch_changes().await.ok();
             let mut screen = ConnectionsScreen::live(settings.show_detail);
             let _ = screen.refresh(Some(&nm)).await;
-            return (screen, Some(Box::new(nm)), state_changes);
+            return (screen, Some(Box::new(nm)), network_events);
         }
         Err(e) => {
             tracing::warn!(error = %e, "NetworkManager not available, falling back to demo mode");

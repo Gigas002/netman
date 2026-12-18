@@ -16,6 +16,19 @@ mod tests;
 /// A call in flight: a boxed future, so that `dyn Network` works.
 pub type Call<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
+/// A change reported by NetworkManager (or ModemManager, under `mobile`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkEvent {
+    /// An active connection changed state (connecting, activated, deactivating,
+    /// deactivated). Frontends clear in-flight activation/deactivation status and
+    /// refresh.
+    ActiveStateChanged,
+    /// Other NetworkManager (or ModemManager) state changed: radios, devices, saved
+    /// profiles, IP configs, access points, or scan results. Frontends refresh without
+    /// clearing in-flight activation/deactivation status.
+    Changed,
+}
+
 /// NetworkManager, as a frontend sees it.
 pub trait Network: Send + Sync {
     /// The overall state.

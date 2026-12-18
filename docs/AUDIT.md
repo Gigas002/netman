@@ -88,7 +88,7 @@ runs per build. Context switches stand in for wake-ups.
 | ---- | ------- | ------ |
 | Idle redraws | Each loop pass spawned a blocking task that polled the terminal for 50 ms, then redrew: about 20 frames a second with nothing changing. A thread now blocks on terminal input, and the loop draws once per wake-up. CPU 1.35 → 0.65 %, output 0.49 → 0.02 KiB/s. | Fixed, medium (8c6acd8) |
 | D-Bus traffic | Every call built short-lived proxies with zbus' default property cache. The first read on such a proxy subscribes and fetches everything (GetNameOwner, AddMatch, GetAll), then RemoveMatch on drop, for about 38 proxies per refresh. Proxies are uncached now. Objects with several properties are read with one `GetAll`, and each active connection once per refresh. A test pins one call per object per refresh. | Fixed, medium (8046eb7) |
-| Refresh tick | The 1 s `tick_rate` refresh is the remaining idle cost. Switching to NM's `PropertiesChanged` signals would remove it, but that is a redesign of the refresh model (§7). | Accepted |
+| Refresh tick | The 1 s `tick_rate` refresh was the remaining idle cost. Now driven by NM (and under `mobile`, MM) D-Bus signals with `tick_rate` as a 30 s fallback (§10). | Fixed (see §10) |
 | RSS | The input thread and channel add about 0.2 MiB over the base, net of the proxy change. | Accepted |
 
 Not measured: anything against a real NetworkManager or a real radio (not
@@ -129,11 +129,6 @@ mock's, and the call counts are what transfers); the `mobile` path's cost
 
 ## 7. Left open
 
-- **Signals instead of polling.** netman refreshes everything every
-  `tick_rate` (1 s). Subscribing to NM's `PropertiesChanged` and
-  `StateChanged` signals would leave it idle until something changes, and
-  would make `tick_rate` a fallback. It is the largest remaining idle cost
-  (§3), but a change in design rather than a fix.
 - **Non-UTF-8 SSIDs.** An access point whose SSID isn't UTF-8 is skipped
   (`String::from_utf8` fails), so it can't be joined from netman. Showing it
   lossily needs a byte-SSID path through `WifiInfo` and the profile builders.
@@ -176,3 +171,26 @@ against the real NetworkManager.
 | Once the bus's signal stream ended, the closed state-change channel answered every wait at once, and the loop redrew in a busy loop. The waiter reports the close once and then waits forever. | medium | Fixed (eb831d8) |
 | CI's deny workflow checked licenses only; the gates check everything. | low | Fixed (9e69000) |
 | SSIDs and connection names, which anyone in radio range can choose, reach the terminal only through ratatui, which drops control characters; netman prints nothing else. Passwords go to NetworkManager over D-Bus and are never logged. | — | OK |
+
+## 10. Signals instead of polling (2026-12-18)
+
+Replaced 1 s polling with `zbus` `path_namespace` D-Bus signal subscriptions
+(`NmClient::watch_changes`), property-level filtering (dropping noisy fields such as
+`AccessPoint.LastSeen`, `Device.Wireless.Bitrate`, `Device.Statistics` and routes),
+150 ms fixed-window debouncing in `TerminalEvents`, and a delayed fallback `tick_rate`
+defaulting to 30 000 ms (30 s). Measured against a mock NM (30 access points, 15 saved
+Wi-Fi profiles, 1 ethernet, 2 VPNs, 1 active connection) on an isolated private
+`dbus-daemon`, 3 × 10 s interleaved idle windows:
+
+| Metric (10 s idle, median of 3) | Before (`master`) | After |
+| ------------------------------- | ----------------- | ----- |
+| Idle CPU | 0.2 % | 0.0 % |
+| Context switches (idle) | 62.2/s | 0.0/s |
+| Terminal output (idle) | 0.02 KiB/s | 0.00 KiB/s |
+| D-Bus method calls in 10 s idle | 720 | 0 |
+| RSS | 7.46 MiB | 7.35 MiB |
+| Release binary | 5.69 MB | 5.75 MB |
+
+Live signal delivery was verified on the same private bus: toggling `WirelessEnabled`
+via `PropertiesChanged` updated the pty screen to `Wi-Fi off` within 600 ms without
+waiting for the 30 s fallback tick. Never run against the real NetworkManager.

@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use zbus::{OwnedVariant, Variant};
 
 use crate::connection::{ConnectionProfile, ConnectionStatus, WifiSecurity};
+use crate::network::NetworkEvent;
 
 use super::security_from_ap;
 use fake::{FakeNm, IpData, Settings};
@@ -356,6 +357,81 @@ async fn refresh_reads_each_object_once() {
     }
 }
 
+#[tokio::test]
+async fn watch_changes_delivers_classified_signals_and_drops_noise() {
+    let (fake, nm) = FakeNm::start().await;
+    let mut rx = nm.watch_changes().await.expect("watch_changes");
+
+    // Noisy signals are ignored and must not arrive before the next real signal.
+    fake.emit_properties_changed(
+        "/org/freedesktop/NetworkManager/AccessPoint/1",
+        "org.freedesktop.NetworkManager.AccessPoint",
+        &[("LastSeen", v(1234i32))],
+    )
+    .await;
+    fake.emit_properties_changed(
+        "/org/freedesktop/NetworkManager/Devices/1",
+        "org.freedesktop.NetworkManager.Device.Wireless",
+        &[("Bitrate", v(866700u32))],
+    )
+    .await;
+
+    // A relevant PropertiesChanged (e.g. scan finished) arrives as Changed.
+    fake.emit_properties_changed(
+        "/org/freedesktop/NetworkManager/Devices/1",
+        "org.freedesktop.NetworkManager.Device.Wireless",
+        &[("LastScan", v(42000i64))],
+    )
+    .await;
+    assert_eq!(rx.recv().await, Some(NetworkEvent::Changed));
+
+    // ActiveConnection.StateChanged arrives as ActiveStateChanged.
+    fake.emit_signal(
+        "/org/freedesktop/NetworkManager/ActiveConnection/1",
+        "org.freedesktop.NetworkManager.Connection.Active",
+        "StateChanged",
+        &(2u32, 0u32),
+    )
+    .await;
+    assert_eq!(rx.recv().await, Some(NetworkEvent::ActiveStateChanged));
+
+    // Settings.NewConnection arrives as Changed.
+    let conn_path = zbus::ObjectPath::try_from("/org/freedesktop/NetworkManager/Settings/9")
+        .expect("object path");
+    fake.emit_signal(
+        "/org/freedesktop/NetworkManager/Settings",
+        "org.freedesktop.NetworkManager.Settings",
+        "NewConnection",
+        &conn_path,
+    )
+    .await;
+    assert_eq!(rx.recv().await, Some(NetworkEvent::Changed));
+
+    // AccessPoint.Strength arrives as Changed.
+    fake.emit_properties_changed(
+        "/org/freedesktop/NetworkManager/AccessPoint/1",
+        "org.freedesktop.NetworkManager.AccessPoint",
+        &[("Strength", v(72u8))],
+    )
+    .await;
+    assert_eq!(rx.recv().await, Some(NetworkEvent::Changed));
+}
+
+#[cfg(feature = "mobile")]
+#[tokio::test]
+async fn watch_changes_delivers_modemmanager_signals() {
+    let (fake, nm) = FakeNm::start().await;
+    let mut rx = nm.watch_changes().await.expect("watch_changes");
+
+    fake.emit_properties_changed(
+        "/org/freedesktop/ModemManager1/Modem/0",
+        "org.freedesktop.ModemManager1.Modem",
+        &[("SignalQuality", v((85u32, true)))],
+    )
+    .await;
+    assert_eq!(rx.recv().await, Some(NetworkEvent::Changed));
+}
+
 /// An in-process NetworkManager double.
 mod fake {
     use std::collections::HashMap;
@@ -500,6 +576,36 @@ mod fake {
                 .filter(|c| c.split(' ').next() == Some(member))
                 .cloned()
                 .collect()
+        }
+
+        pub async fn emit_signal<B: serde::Serialize + zbus::zvariant::DynamicType>(
+            &self,
+            path: &str,
+            iface: &str,
+            member: &str,
+            body: &B,
+        ) {
+            self.server
+                .emit_signal(Option::<&str>::None, path, iface, member, body)
+                .await
+                .expect("emit signal");
+        }
+
+        pub async fn emit_properties_changed(
+            &self,
+            path: &str,
+            prop_iface: &str,
+            changed: &[(&str, OwnedVariant)],
+        ) {
+            let map: HashMap<&str, &OwnedVariant> = changed.iter().map(|(k, v)| (*k, v)).collect();
+            let invalidated: Vec<&str> = Vec::new();
+            self.emit_signal(
+                path,
+                "org.freedesktop.DBus.Properties",
+                "PropertiesChanged",
+                &(prop_iface, map, invalidated),
+            )
+            .await;
         }
 
         pub async fn add_connection(&self, settings: Settings) -> OwnedObjectPath {
