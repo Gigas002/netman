@@ -6,6 +6,8 @@ All notable changes to `netman` are documented here.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
 ### Added
 
 - libnetman: `NetworkEvent` and `NmClient::watch_changes` to subscribe to
