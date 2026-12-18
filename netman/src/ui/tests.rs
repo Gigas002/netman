@@ -102,6 +102,51 @@ fn a_state_change_clears_an_in_flight_status() {
 }
 
 #[test]
+fn a_network_change_refreshes_without_clearing_an_in_flight_status() {
+    let fake = FakeNetwork::default();
+    {
+        let mut state = fake.0.lock().unwrap();
+        state.nm_state = NmState::Connecting;
+        state.connections = vec![wired()];
+    }
+    let mut screen = ConnectionsScreen::live(true);
+    screen.status_message = Some("Activating…".into());
+    let (_, frames) = drive(
+        &mut screen,
+        Some(&fake),
+        vec![Wake::NetworkChanged, key('q')],
+    );
+    assert_eq!(screen.nm_state, NmState::Connecting);
+    assert!(
+        screen
+            .items
+            .iter()
+            .any(|i| i.as_connection().is_some_and(|c| c.id == "Wired"))
+    );
+    assert_eq!(
+        frames,
+        [Some("Activating…".into()), Some("Activating…".into())]
+    );
+}
+
+#[test]
+fn a_network_change_clears_scanning_when_last_scan_advances() {
+    let fake = FakeNetwork::default();
+    fake.0.lock().unwrap().last_scan = 100;
+    let mut screen = ConnectionsScreen::live(true);
+    let (_, _) = drive(&mut screen, Some(&fake), vec![key('r'), key('q')]);
+    assert_eq!(screen.status_message.as_deref(), Some("Scanning…"));
+
+    fake.0.lock().unwrap().last_scan = 200;
+    let (_, _) = drive(
+        &mut screen,
+        Some(&fake),
+        vec![Wake::NetworkChanged, key('q')],
+    );
+    assert_eq!(screen.status_message, None);
+}
+
+#[test]
 fn pasted_text_reaches_the_open_field() {
     let mut screen = ConnectionsScreen::demo(true);
     screen.hidden_network_prompt = Some(crate::screens::connections::HiddenNetworkPrompt::new());

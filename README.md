@@ -61,7 +61,7 @@ Options:
   -c, --config <FILE>   Config file [default: ~/.config/netman/config.toml]
   -v, --verbose         Increase log level (-v = debug, -vv = trace)
       --log-file <FILE> Write logs to file (recommended with TUI)
-      --tick-rate <MS>  UI refresh interval [default: 1000]
+      --tick-rate <MS>  Fallback refresh interval [default: 30000]
   -h, --help            Print help
   -V, --version         Print version
 ```

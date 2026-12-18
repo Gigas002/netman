@@ -26,8 +26,8 @@ pub struct CliOptions {
     #[arg(long, value_name = "FILE")]
     pub log_file: Option<std::path::PathBuf>,
 
-    /// Tick rate in milliseconds — how often the UI polls for NM state changes
-    /// [default: `[ui] tick_rate` from the config file, else 1000].
+    /// Fallback refresh interval in milliseconds (D-Bus signals drive live updates)
+    /// [default: `[ui] tick_rate` from the config file, else 30000].
     #[arg(long, value_name = "MS", value_parser = clap::value_parser!(u64).range(1..))]
     pub tick_rate: Option<u64>,
 }

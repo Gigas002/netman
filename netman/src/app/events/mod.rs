@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The real [`Events`]: the refresh tick, NetworkManager's state changes, the auto-scan
-//! timer and the terminal's input, whichever comes first.
+//! The real [`Events`]: NetworkManager's change signals (coalesced in a short
+//! debounce window), the fallback refresh tick, the auto-scan timer, and the
+//! terminal's input, whichever comes first.
 
+use std::pin::Pin;
 use std::time::Duration;
 
+use libnetman::NetworkEvent;
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
@@ -15,23 +18,28 @@ use crate::ui::events::{Events, Waiting, Wake};
 #[cfg(test)]
 mod tests;
 
-/// The terminal and the timers, as the loop's [`Events`].
+/// Coalescing window for bursts of NetworkManager D-Bus signals.
+const SIGNAL_DEBOUNCE: Duration = Duration::from_millis(150);
+
+/// The terminal, signal stream and timers, as the loop's [`Events`].
 pub struct TerminalEvents {
     tick: time::Interval,
-    state_changes: StateChangeWaiter,
+    network_events: NetworkEventWaiter,
     scan_timer: Option<time::Interval>,
     input: UnboundedReceiver<std::io::Result<Event>>,
 }
 
 impl TerminalEvents {
-    /// Starts the timers and the input thread: the tick every `tick_rate`, the auto-scan
-    /// as `settings` say, state changes from `state_changes` when there is a receiver.
-    pub fn new(settings: &Settings, state_changes: Option<UnboundedReceiver<()>>) -> Self {
-        let mut tick = time::interval(Duration::from_millis(settings.tick_rate));
-        tick.set_missed_tick_behavior(time::MissedTickBehavior::Delay);
+    /// Starts the timers and the input thread: the fallback tick every `tick_rate`
+    /// (starting one interval after launch), the auto-scan as `settings` say, and
+    /// coalesced network signals from `network_events` when connected.
+    pub fn new(
+        settings: &Settings,
+        network_events: Option<UnboundedReceiver<NetworkEvent>>,
+    ) -> Self {
         Self {
-            tick,
-            state_changes: StateChangeWaiter::new(state_changes),
+            tick: fallback_tick_timer(settings),
+            network_events: NetworkEventWaiter::new(network_events, SIGNAL_DEBOUNCE),
             scan_timer: auto_scan_timer(settings),
             input: spawn_input_reader(),
         }
@@ -43,8 +51,9 @@ impl Events for TerminalEvents {
         Box::pin(async move {
             tokio::select! {
                 _ = self.tick.tick() => Wake::Tick,
-                changed = self.state_changes.wait() => match changed {
-                    Some(()) => Wake::StateChanged,
+                event = self.network_events.wait() => match event {
+                    Some(NetworkEvent::ActiveStateChanged) => Wake::StateChanged,
+                    Some(NetworkEvent::Changed) => Wake::NetworkChanged,
                     None => Wake::Other,
                 },
                 _ = next_tick(&mut self.scan_timer) => Wake::AutoScan,
@@ -62,31 +71,94 @@ impl Events for TerminalEvents {
     }
 }
 
-/// Waits for NM active-connection state change signals; never, without NM or once its
-/// watcher ended.
-struct StateChangeWaiter {
-    rx: Option<tokio::sync::mpsc::UnboundedReceiver<()>>,
+/// Waits for NetworkManager change signals and coalesces bursts over a fixed
+/// debounce window; never wakes without NM or once its watcher ended.
+///
+/// Pending state lives on `self`, so `wait()` is cancel-safe across
+/// `tokio::select!`: a key press arriving mid-window does not lose the pending
+/// event or reset its deadline.
+struct NetworkEventWaiter {
+    rx: Option<UnboundedReceiver<NetworkEvent>>,
+    debounce: Duration,
+    pending: Option<(NetworkEvent, Pin<Box<time::Sleep>>)>,
 }
 
-impl StateChangeWaiter {
-    fn new(rx: Option<tokio::sync::mpsc::UnboundedReceiver<()>>) -> Self {
-        Self { rx }
-    }
-
-    /// The next state change; `None` once, when the channel closes (its watcher ended),
-    /// then never again: a closed channel would answer at once, every time.
-    async fn wait(&mut self) -> Option<()> {
-        match self.rx.as_mut() {
-            Some(rx) => {
-                let changed = rx.recv().await;
-                if changed.is_none() {
-                    self.rx = None;
-                }
-                changed
-            }
-            None => std::future::pending().await,
+impl NetworkEventWaiter {
+    fn new(rx: Option<UnboundedReceiver<NetworkEvent>>, debounce: Duration) -> Self {
+        Self {
+            rx,
+            debounce,
+            pending: None,
         }
     }
+
+    /// The next coalesced event; `None` once when the channel closes while idle,
+    /// then never again: a closed channel would answer at once, every time.
+    async fn wait(&mut self) -> Option<NetworkEvent> {
+        loop {
+            if let Some((event, deadline)) = self.pending.as_mut() {
+                match self.rx.as_mut() {
+                    Some(rx) => {
+                        tokio::select! {
+                            biased;
+                            () = deadline.as_mut() => {
+                                let (ev, _) = self.pending.take().expect("pending checked above");
+                                return Some(ev);
+                            }
+                            next = rx.recv() => match next {
+                                Some(incoming) => *event = merge_event(*event, incoming),
+                                None => {
+                                    self.rx = None;
+                                    let (ev, _) = self.pending.take().expect("pending checked above");
+                                    return Some(ev);
+                                }
+                            }
+                        }
+                    }
+                    None => {
+                        deadline.as_mut().await;
+                        let (ev, _) = self.pending.take().expect("pending checked above");
+                        return Some(ev);
+                    }
+                }
+            } else {
+                let Some(rx) = self.rx.as_mut() else {
+                    return std::future::pending().await;
+                };
+                match rx.recv().await {
+                    Some(event) => {
+                        let deadline = Box::pin(time::sleep(self.debounce));
+                        self.pending = Some((event, deadline));
+                    }
+                    None => {
+                        self.rx = None;
+                        return None;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Merge two events in the same debounce window: `ActiveStateChanged` wins so
+/// in-flight activation/deactivation messages still clear when a state transition
+/// arrives alongside property updates.
+fn merge_event(a: NetworkEvent, b: NetworkEvent) -> NetworkEvent {
+    match (a, b) {
+        (NetworkEvent::ActiveStateChanged, _) | (_, NetworkEvent::ActiveStateChanged) => {
+            NetworkEvent::ActiveStateChanged
+        }
+        (NetworkEvent::Changed, NetworkEvent::Changed) => NetworkEvent::Changed,
+    }
+}
+
+/// Fallback refresh timer: every `tick_rate` ms, starting one interval after
+/// launch (connect() already performed the initial refresh).
+fn fallback_tick_timer(settings: &Settings) -> time::Interval {
+    let period = Duration::from_millis(settings.tick_rate);
+    let mut tick = time::interval_at(time::Instant::now() + period, period);
+    tick.set_missed_tick_behavior(time::MissedTickBehavior::Delay);
+    tick
 }
 
 /// The `[network] auto_scan` timer: every `scan_interval` seconds, starting

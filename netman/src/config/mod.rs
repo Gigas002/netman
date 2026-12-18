@@ -43,7 +43,7 @@ pub struct LogConfig {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UiConfig {
-    /// UI tick rate in milliseconds.
+    /// Fallback refresh interval in milliseconds (D-Bus signals drive live updates).
     pub tick_rate: Option<u64>,
     /// Show the detail panel on startup.
     pub show_detail: Option<bool>,

@@ -19,7 +19,7 @@ pub struct Settings {
     pub log_level: String,
     /// Optional log output file (stderr when `None`).
     pub log_file: Option<PathBuf>,
-    /// UI tick rate in milliseconds.
+    /// Fallback refresh interval in milliseconds (D-Bus signals drive live updates).
     pub tick_rate: u64,
     /// Show the connection detail panel on startup.
     pub show_detail: bool,
@@ -34,7 +34,7 @@ impl Default for Settings {
         Self {
             log_level: "warn".into(),
             log_file: None,
-            tick_rate: 1000,
+            tick_rate: 30_000,
             show_detail: true,
             auto_scan: true,
             scan_interval: 30,

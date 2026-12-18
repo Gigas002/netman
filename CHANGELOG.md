@@ -12,6 +12,16 @@ All notable changes to `netman` are documented here.
   NetworkManager (and, under `mobile`, ModemManager) D-Bus signals with
   property-level filtering.
 
+### Changed
+
+- Live refreshes are now driven by NetworkManager (and, under `mobile`,
+  ModemManager) D-Bus signals coalesced in a 150 ms window instead of 1 s
+  polling. `--tick-rate` / `[ui] tick_rate` is now a fallback refresh interval
+  defaulting to 30000 ms (30 s), and its first tick waits a full period after
+  the initial startup refresh. Against a mock NM (30 APs, 18 profiles), 10 s
+  idle traffic drops from 720 to 0 D-Bus calls, 62.2 to 0.0 context switches/s,
+  and 0.2 % to 0.0 % CPU.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

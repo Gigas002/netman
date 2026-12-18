@@ -4,8 +4,8 @@
 //! the [`events::Events`] port, and draws through a function it is given, so the loop is
 //! tested without a terminal, a bus or waiting.
 //!
-//! It draws once per wake-up: a key, a refresh tick, a state change, a scan timer. Between
-//! them it sleeps; nothing on screen can change.
+//! It draws once per wake-up: a key, a network change signal, a fallback tick, or a scan
+//! timer. Between them it sleeps; nothing on screen can change.
 
 pub mod events;
 
@@ -54,6 +54,11 @@ pub async fn run(screen: &mut ConnectionsScreen, ports: Ports<'_>) -> Result<()>
                 screen.clear_inflight_status();
                 if let Err(e) = screen.refresh(network).await {
                     warn!(error = %e, "refresh after state change failed");
+                }
+            }
+            Wake::NetworkChanged => {
+                if let Err(e) = screen.refresh(network).await {
+                    warn!(error = %e, "refresh after network change failed");
                 }
             }
             Wake::AutoScan => screen.on_auto_scan(network).await,

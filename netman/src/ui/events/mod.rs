@@ -10,10 +10,13 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 /// What woke the loop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Wake {
-    /// Time to read NetworkManager again.
+    /// Time for a fallback refresh of NetworkManager.
     Tick,
-    /// An active connection changed state.
+    /// An active connection changed state (clears in-flight status and refreshes).
     StateChanged,
+    /// NetworkManager (or ModemManager) reported a change (refreshes without
+    /// clearing in-flight activation/deactivation status).
+    NetworkChanged,
     /// Time for a background Wi-Fi scan.
     AutoScan,
     /// A key was pressed.
