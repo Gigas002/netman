@@ -28,6 +28,6 @@ pub mod vpn_plugins;
 pub mod nm;
 
 pub use error::Error;
-pub use network::Network;
+pub use network::{Network, NetworkEvent};
 /// The result of a `libnetman` call.
 pub type Result<T> = std::result::Result<T, Error>;

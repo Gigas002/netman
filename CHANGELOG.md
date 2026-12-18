@@ -6,6 +6,12 @@ All notable changes to `netman` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- libnetman: `NetworkEvent` and `NmClient::watch_changes` to subscribe to
+  NetworkManager (and, under `mobile`, ModemManager) D-Bus signals with
+  property-level filtering.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

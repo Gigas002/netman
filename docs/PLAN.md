@@ -79,7 +79,7 @@ all relevant NetworkManager signals (state, radios, active connections, devices,
 profiles, IP configs, scan completion, AP added/removed, AP signal strength) plus
 ModemManager signals under `mobile`, debounced.
 
-- [ ] 2.1 `libnetman`: `NetworkEvent` (`ActiveStateChanged`, `Changed`) in `network/`,
+- [x] 2.1 `libnetman`: `NetworkEvent` (`ActiveStateChanged`, `Changed`) in `network/`,
       `nm/watch/` subscribing over `zbus` (`path_namespace` match rules + property-level
       signal filtering ignoring noisy fields such as `LastSeen`, `Bitrate`,
       `Device.Statistics`), `NmClient::watch_changes`, unit tests and `FakeNm` signal tests.
@@ -108,3 +108,7 @@ ModemManager signals under `mobile`, debounced.
   docs/CRATES.md"); `stress.sh 20`: 20 x 5 binaries, no failures. Release builds are
   stripped (`[profile.release]`). The packaging dry run (`cargo publish --dry-run`) was
   not run.
+- 2.1: added `NetworkEvent` (`ActiveStateChanged`, `Changed`) in `libnetman::network`,
+  `libnetman/src/nm/watch/` using `zbus` `path_namespace` match rules + property-level
+  filtering, and `NmClient::watch_changes` (keeping `watch_active_state_changes`).
+  All gates pass; `stress.sh 20`: 20 x 5 binaries, 0 failures.

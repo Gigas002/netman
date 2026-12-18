@@ -10,9 +10,10 @@ mod connection_settings;
 #[cfg(feature = "mobile")]
 mod modem;
 mod proxies;
+mod watch;
 mod wifi_settings;
 
-use crate::network::Call;
+use crate::network::{Call, NetworkEvent};
 use crate::vpn_plugins;
 
 use std::collections::HashMap;
@@ -263,6 +264,17 @@ impl NmClient {
     /// Send a SIM PIN to unlock a locked mobile broadband modem.
     pub async fn send_sim_pin(&self, pin: &str) -> Result<()> {
         modem::send_sim_pin(&self.conn, pin).await
+    }
+
+    /// Subscribe to NetworkManager (and, under `mobile`, ModemManager) D-Bus
+    /// signals that can affect the state returned by this client.
+    ///
+    /// Returns a channel that receives classified [`NetworkEvent`] values until
+    /// the bus connection ends or the receiver is dropped.
+    pub async fn watch_changes(
+        &self,
+    ) -> Result<tokio::sync::mpsc::UnboundedReceiver<NetworkEvent>> {
+        watch::watch_changes(&self.conn).await
     }
 
     /// Subscribe to `ActiveConnection.StateChanged` signals.
