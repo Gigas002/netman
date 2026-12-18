@@ -93,3 +93,26 @@ actions take `Option<&dyn Network>`. **Why**: the loop and every action are test
 the screen returning requests for the loop to run (pavuc, abar), a rewrite of every
 action's error handling for no change on screen. **Cost**: an action's code reads the
 network it is handed rather than its own.
+
+## 2026-12-18 Signals instead of polling
+
+### Debounced snapshot refreshes over `zbus` namespace match rules
+
+**Decision**: `NmClient::watch_changes` subscribes with fixed D-Bus `path_namespace` match
+rules (`/org/freedesktop/NetworkManager`, `org.freedesktop.DBus` `NameOwnerChanged` for
+NetworkManager, and under `mobile` `/org/freedesktop/ModemManager1`), classifies signals in
+a pure filter that drops noisy properties netman never displays (`AccessPoint.LastSeen`,
+`Device.Wireless.Bitrate`, `Device.Statistics`, routing tables), and forwards
+`NetworkEvent::{ActiveStateChanged, Changed}` to `netman`. `TerminalEvents` coalesces bursts
+in a 150 ms fixed window (`ActiveStateChanged` beats `Changed` so in-flight status clears
+only on active-connection transitions), runs the existing snapshot `refresh()`, and keeps
+`tick_rate` (default raised from 1000 ms to 30000 ms, user choice via QA selector) as a
+fallback safety net whose first tick starts one interval after launch. **Why**: removes
+nearly all idle D-Bus traffic and wake-ups without maintaining an incremental D-Bus object
+cache that can drift from NetworkManager, needs no per-object proxy lifecycle management
+and no new crates, and bounds update latency even in dense Wi-Fi environments.
+**Alternatives**: per-object caching `zbus` proxies (leaks match rules on churn, duplicates
+state and can drift from NM), sliding-window debounce (can starve updates during continuous
+AP RSSI chatter), removing fallback polling entirely (no self-healing if a signal is missed).
+**Cost**: a single burst triggers one full `connections()` snapshot (~7 ms); fluctuating AP
+signal strength still triggers occasional debounced refreshes.
