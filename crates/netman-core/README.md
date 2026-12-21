@@ -6,7 +6,7 @@ D-Bus client that reads and changes them (feature `dbus`; mobile broadband behin
 `mobile`). The binary (`netman`) draws them and turns keys into calls.
 
 May depend on: no workspace crate; restricted libraries: `zbus`
-([docs/CRATES.md](../../docs/CRATES.md)).
+([crates/README.md](../README.md)).
 
 | Module | What |
 | ------ | ---- |

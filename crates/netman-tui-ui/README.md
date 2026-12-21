@@ -5,7 +5,7 @@ plain values (text, a percentage, a few flags). It knows nothing of networks; th
 (`netman`) turns connections into these values.
 
 May depend on: no workspace crate; restricted libraries: `ratatui`
-([docs/CRATES.md](../../docs/CRATES.md)).
+([crates/README.md](../README.md)).
 
 | Level | Module | What |
 | ----- | ------ | ---- |

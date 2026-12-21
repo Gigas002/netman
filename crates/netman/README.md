@@ -5,7 +5,7 @@ settings, connects to NetworkManager (or shows demo data without it), and runs t
 interface. What it does for a user is in the [top-level README](../../README.md).
 
 May depend on: `netman-core`, `netman-tui-ui`; restricted libraries: `clap`, `ratatui`,
-`toml`, `tracing-subscriber` ([docs/CRATES.md](../../docs/CRATES.md)).
+`toml`, `tracing-subscriber` ([crates/README.md](../README.md)).
 
 | Module | What |
 | ------ | ---- |

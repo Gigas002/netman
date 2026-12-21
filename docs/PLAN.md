@@ -43,7 +43,7 @@ Unchanged: [README.md](../README.md).
 | netman | `widgets/` | A connection row, the detail panel, the editor, the prompts |
 | netman | `app/` | Connecting (or demo mode), the terminal's setup and restore, the loop run |
 
-**Crate rules**: [CRATES.md](CRATES.md) as agreed; no change.
+**Crate rules**: [CRATES.md](../crates/README.md) as agreed; no change.
 
 ## Risks and unknowns
 
