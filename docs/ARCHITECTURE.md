@@ -10,7 +10,7 @@ onto this repository.
 
 | Crate | Layer | Owns |
 | ----- | ----- | ---- |
-| `libnetman` | Domain and use cases | Connection types, the `Network` port and NetworkManager over D-Bus (behind `dbus`), VPN plugins; headless |
+| `netman-core` | Domain and use cases | Connection types, the `Network` port and NetworkManager over D-Bus (behind `dbus`), VPN plugins; headless |
 | `netman-tui-ui` | Design system | The terminal's look: `tokens/` (the theme), `atoms/`, `molecules/`, from plain values |
 | `netman` | Frontend | The binary: cli, config, settings, logger, the loop, screens (state, view model, view) and widgets |
 

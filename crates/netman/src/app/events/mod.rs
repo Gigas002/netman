@@ -7,7 +7,7 @@
 use std::pin::Pin;
 use std::time::Duration;
 
-use libnetman::NetworkEvent;
+use netman_core::NetworkEvent;
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;

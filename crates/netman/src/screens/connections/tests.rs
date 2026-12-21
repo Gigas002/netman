@@ -1,4 +1,4 @@
-use libnetman::connection::{
+use netman_core::connection::{
     Connection, ConnectionKind, ConnectionProfile, ConnectionStatus, EthernetProfile, Ipv4Profile,
     Ipv6Profile, NmState, VpnProfile, WifiInfo, WifiMode, WifiProfile, WifiSecurity,
 };
@@ -161,7 +161,7 @@ fn editor_fields_vary_by_connection_type() {
 #[cfg(feature = "mobile")]
 #[test]
 fn build_list_items_includes_mobile_section() {
-    use libnetman::connection::{AccessTechnology, ModemInfo};
+    use netman_core::connection::{AccessTechnology, ModemInfo};
 
     let conns = vec![Connection {
         id: "LTE".into(),

@@ -1,4 +1,4 @@
-use libnetman::connection::WifiSecurity;
+use netman_core::connection::WifiSecurity;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::Widget;

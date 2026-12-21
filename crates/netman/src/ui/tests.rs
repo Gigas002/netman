@@ -1,6 +1,6 @@
 use std::io;
 
-use libnetman::connection::{ConnectionKind, ConnectionStatus, NmState};
+use netman_core::connection::{ConnectionKind, ConnectionStatus, NmState};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::events::Wake;
@@ -28,7 +28,7 @@ fn drive(
     let result = block_on(run(
         screen,
         Ports {
-            network: network.map(|n| n as &dyn libnetman::Network),
+            network: network.map(|n| n as &dyn netman_core::Network),
             events: &mut events,
             draw: &mut draw,
         },
@@ -36,8 +36,8 @@ fn drive(
     (result, frames)
 }
 
-fn wired() -> libnetman::connection::Connection {
-    libnetman::connection::Connection {
+fn wired() -> netman_core::connection::Connection {
+    netman_core::connection::Connection {
         id: "Wired".into(),
         uuid: "u-wired".into(),
         kind: ConnectionKind::Ethernet,

@@ -3,7 +3,7 @@
 //! The connection editor: its fields, what they show, and how typed text goes back into
 //! the profile.
 
-use libnetman::connection::{
+use netman_core::connection::{
     Connection, ConnectionKind, ConnectionProfile, EthernetProfile, Ipv4Profile, Ipv6Profile,
     VpnProfile, WifiProfile, WifiSecurity,
 };

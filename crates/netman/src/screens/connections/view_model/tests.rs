@@ -28,7 +28,7 @@ fn dialogs_stack_in_a_fixed_order() {
     screen.delete_confirm_prompt = Some(DeleteConfirmPrompt::new("u".into(), "Home".into()));
     screen.password_prompt = Some(PasswordPrompt::new(
         "Cafe".into(),
-        libnetman::connection::WifiSecurity::Wpa2,
+        netman_core::connection::WifiSecurity::Wpa2,
     ));
     let titles: Vec<String> = build(&screen, SCREEN)
         .overlays

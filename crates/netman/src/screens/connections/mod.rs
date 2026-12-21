@@ -15,7 +15,7 @@ pub mod view_model;
 #[cfg(test)]
 mod tests;
 
-use libnetman::connection::{
+use netman_core::connection::{
     Connection, ConnectionKind, ConnectionProfile, NmState, VpnProfile, WifiSecurity,
 };
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
@@ -711,7 +711,7 @@ impl ConnectionsScreen {
             return Action::Continue;
         };
 
-        if matches!(conn.kind, libnetman::connection::ConnectionKind::Wifi(_))
+        if matches!(conn.kind, netman_core::connection::ConnectionKind::Wifi(_))
             && !self.wireless_enabled
         {
             self.status_message = Some("Wi-Fi is disabled.".into());
@@ -719,7 +719,7 @@ impl ConnectionsScreen {
         }
 
         if !conn.is_saved() {
-            let libnetman::connection::ConnectionKind::Wifi(wifi) = &conn.kind else {
+            let netman_core::connection::ConnectionKind::Wifi(wifi) = &conn.kind else {
                 return Action::Continue;
             };
             if matches!(wifi.security, WifiSecurity::Enterprise | WifiSecurity::Wep) {
@@ -832,13 +832,16 @@ impl ConnectionsScreen {
     }
 
     fn open_vpn_add_menu(&mut self) {
-        self.open_vpn_add_menu_with(libnetman::vpn_plugins::list_installed_plugins());
+        self.open_vpn_add_menu_with(netman_core::vpn_plugins::list_installed_plugins());
     }
 
     /// Open the VPN menu for `plugins`, the installed NM VPN plugins. Only
     /// demo mode fills an empty list with a sample entry: outside it, a
     /// plugin that isn't installed can't create a working connection.
-    fn open_vpn_add_menu_with(&mut self, mut plugins: Vec<libnetman::vpn_plugins::VpnPluginInfo>) {
+    fn open_vpn_add_menu_with(
+        &mut self,
+        mut plugins: Vec<netman_core::vpn_plugins::VpnPluginInfo>,
+    ) {
         if plugins.is_empty() && self.demo_mode {
             plugins = demo_vpn_plugins();
         }
@@ -852,7 +855,7 @@ impl ConnectionsScreen {
         });
     }
 
-    fn open_vpn_manual_editor(&mut self, plugin: &libnetman::vpn_plugins::VpnPluginInfo) {
+    fn open_vpn_manual_editor(&mut self, plugin: &netman_core::vpn_plugins::VpnPluginInfo) {
         self.connection_editor = Some(ConnectionEditor::new_add(
             plugin.label.clone(),
             ConnectionProfile::Vpn(VpnProfile {
@@ -969,8 +972,8 @@ fn build_list_items(connections: Vec<Connection>) -> Vec<ListItem> {
         b.is_active()
             .cmp(&a.is_active())
             .then_with(|| {
-                libnetman::connection::wifi_strength(b)
-                    .cmp(&libnetman::connection::wifi_strength(a))
+                netman_core::connection::wifi_strength(b)
+                    .cmp(&netman_core::connection::wifi_strength(a))
             })
             .then_with(|| a.label().cmp(b.label()))
     });
@@ -980,8 +983,8 @@ fn build_list_items(connections: Vec<Connection>) -> Vec<ListItem> {
         b.is_active()
             .cmp(&a.is_active())
             .then_with(|| {
-                libnetman::connection::modem_strength(b)
-                    .cmp(&libnetman::connection::modem_strength(a))
+                netman_core::connection::modem_strength(b)
+                    .cmp(&netman_core::connection::modem_strength(a))
             })
             .then_with(|| a.label().cmp(b.label()))
     });

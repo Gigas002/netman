@@ -21,10 +21,10 @@ flowchart TD
         netman_tui_ui[netman-tui-ui]
     end
     subgraph l2 [Domain and use cases]
-        libnetman[libnetman]
+        netman_core[netman-core]
     end
 
-    netman --> libnetman
+    netman --> netman_core
     netman --> netman_tui_ui
 ```
 
@@ -33,9 +33,9 @@ flowchart TD
 <!-- crates:begin -->
 | Crate | Depends on | Tests also use | Restricted dependencies |
 | ----- | ---------- | -------------- | ----------------------- |
-| `libnetman` |  |  | `zbus` |
+| `netman-core` |  |  | `zbus` |
 | `netman-tui-ui` |  |  | `ratatui` |
-| `netman` | `libnetman`, `netman-tui-ui` |  | `clap`, `ratatui`, `toml`, `tracing-subscriber` |
+| `netman` | `netman-core`, `netman-tui-ui` |  | `clap`, `ratatui`, `toml`, `tracing-subscriber` |
 <!-- crates:end -->
 
 - **Depends on**: the workspace crates a crate may use; **Tests also use**: the workspace
@@ -55,7 +55,7 @@ flowchart TD
 
 | Crate | Layer | Owns | Never |
 | ----- | ----- | ---- | ----- |
-| `libnetman` | Domain and use cases | Connection types, the `Network` port and NetworkManager over D-Bus (behind `dbus`), VPN plugins; headless | the terminal |
+| `netman-core` | Domain and use cases | Connection types, the `Network` port and NetworkManager over D-Bus (behind `dbus`), VPN plugins; headless | the terminal |
 | `netman-tui-ui` | Design system | The terminal's look: `tokens/` (the theme), `atoms/`, `molecules/`, from plain values | domain types; it never depends on a workspace crate |
 | `netman` | Frontend | The binary: cli, config, settings, logger, the loop, screens (state, view model, view) and widgets | D-Bus code |
 

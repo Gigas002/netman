@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 use thiserror::Error;
 
-/// Unified error type for `libnetman`.
+/// Unified error type for `netman-core`.
 #[derive(Debug, Error)]
 pub enum Error {
     /// The bus call failed.

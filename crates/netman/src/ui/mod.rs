@@ -12,7 +12,7 @@ pub mod events;
 use std::io;
 
 use anyhow::Result;
-use libnetman::Network;
+use netman_core::Network;
 use tracing::warn;
 
 use crate::screens::connections::{Action, ConnectionsScreen};

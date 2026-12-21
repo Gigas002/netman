@@ -1,5 +1,5 @@
 use super::{EditorFieldId, editor_fields_for};
-use libnetman::connection::{
+use netman_core::connection::{
     ConnectionProfile, Ipv4Profile, Ipv6Profile, WifiProfile, WifiSecurity,
 };
 

@@ -4,8 +4,8 @@
 //! demo mode), its result on the screen.
 
 use anyhow::Result;
-use libnetman::Network;
-use libnetman::connection::WifiSecurity;
+use netman_core::Network;
+use netman_core::connection::WifiSecurity;
 use tracing::{debug, instrument};
 
 use super::{Action, ConnectionEditor, ConnectionsScreen, EditorMode, build_list_items};
@@ -354,14 +354,18 @@ impl ConnectionsScreen {
         }
     }
 
-    async fn activate(&self, network: Option<&dyn Network>, uuid: &str) -> libnetman::Result<()> {
+    async fn activate(&self, network: Option<&dyn Network>, uuid: &str) -> netman_core::Result<()> {
         let Some(nm) = network else {
             return Ok(());
         };
         nm.activate(uuid).await
     }
 
-    async fn deactivate(&self, network: Option<&dyn Network>, uuid: &str) -> libnetman::Result<()> {
+    async fn deactivate(
+        &self,
+        network: Option<&dyn Network>,
+        uuid: &str,
+    ) -> netman_core::Result<()> {
         let Some(nm) = network else {
             return Ok(());
         };

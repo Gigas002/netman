@@ -1,4 +1,4 @@
-use libnetman::connection::WifiSecurity;
+use netman_core::connection::WifiSecurity;
 
 use super::props;
 use crate::screens::connections::PasswordPrompt;

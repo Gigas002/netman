@@ -1,4 +1,4 @@
-use libnetman::vpn_plugins::VpnPluginInfo;
+use netman_core::vpn_plugins::VpnPluginInfo;
 
 use super::props;
 use crate::screens::connections::VpnImportPrompt;

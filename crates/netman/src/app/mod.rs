@@ -8,7 +8,7 @@ pub mod events;
 use std::io;
 
 use anyhow::Result;
-use libnetman::{Network, NetworkEvent};
+use netman_core::{Network, NetworkEvent};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::crossterm::{
@@ -58,7 +58,7 @@ async fn connect(
     Option<UnboundedReceiver<NetworkEvent>>,
 ) {
     #[cfg(feature = "dbus")]
-    match libnetman::nm::NmClient::connect().await {
+    match netman_core::nm::NmClient::connect().await {
         Ok(nm) => {
             let network_events = nm.watch_changes().await.ok();
             let mut screen = ConnectionsScreen::live(settings.show_detail);

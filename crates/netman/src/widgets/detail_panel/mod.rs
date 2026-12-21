@@ -10,7 +10,7 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph, Widget, Wrap},
 };
 
-use libnetman::connection::{ConnectionKind, ConnectionStatus};
+use netman_core::connection::{ConnectionKind, ConnectionStatus};
 
 use netman_tui_ui::{
     atoms::{field as atom, heading},
@@ -70,7 +70,7 @@ pub fn render(props: &Props, area: Rect, buf: &mut Buffer) {
         .render(area, buf);
 }
 
-fn build_lines(conn: &libnetman::connection::Connection) -> Vec<Line<'static>> {
+fn build_lines(conn: &netman_core::connection::Connection) -> Vec<Line<'static>> {
     let mut lines: Vec<Line> = Vec::new();
 
     let status_color = match conn.status {

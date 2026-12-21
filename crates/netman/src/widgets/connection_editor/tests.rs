@@ -1,4 +1,4 @@
-use libnetman::connection::{ConnectionProfile, EthernetProfile, Ipv4Profile, Ipv6Profile};
+use netman_core::connection::{ConnectionProfile, EthernetProfile, Ipv4Profile, Ipv6Profile};
 
 use super::props;
 use crate::screens::connections::ConnectionEditor;

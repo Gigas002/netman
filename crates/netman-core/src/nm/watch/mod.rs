@@ -6,7 +6,7 @@
 //! Uses a small, fixed set of `path_namespace` match rules so there are no
 //! per-object proxies to create or tear down as devices, active connections,
 //! and access points come and go. Signals that cannot change anything
-//! `libnetman` exposes (such as `AccessPoint.LastSeen`, `Device.Wireless.Bitrate`,
+//! `netman-core` exposes (such as `AccessPoint.LastSeen`, `Device.Wireless.Bitrate`,
 //! `Device.Statistics`, or routing tables) are filtered out here.
 
 use std::collections::HashMap;
@@ -101,7 +101,7 @@ pub(crate) async fn watch_changes(conn: &Connection) -> Result<UnboundedReceiver
 }
 
 /// Classify a raw D-Bus signal message into a [`NetworkEvent`], or `None` if it
-/// cannot affect any state `libnetman` exposes.
+/// cannot affect any state `netman-core` exposes.
 pub(crate) fn classify_message(msg: &zbus::Message) -> Option<NetworkEvent> {
     let header = msg.header();
     if header.message_type() != Type::Signal {

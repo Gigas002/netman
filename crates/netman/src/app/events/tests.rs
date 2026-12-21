@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use libnetman::NetworkEvent;
+use netman_core::NetworkEvent;
 
 use super::{NetworkEventWaiter, SIGNAL_DEBOUNCE, auto_scan_timer, fallback_tick_timer};
 

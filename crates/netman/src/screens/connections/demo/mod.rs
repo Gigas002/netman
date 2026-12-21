@@ -2,12 +2,12 @@
 
 //! The demo's sample data.
 
-use libnetman::connection::{Connection, ConnectionStatus};
+use netman_core::connection::{Connection, ConnectionStatus};
 
 use super::{ListItem, build_list_items};
 
-pub(super) fn demo_vpn_plugins() -> Vec<libnetman::vpn_plugins::VpnPluginInfo> {
-    vec![libnetman::vpn_plugins::VpnPluginInfo {
+pub(super) fn demo_vpn_plugins() -> Vec<netman_core::vpn_plugins::VpnPluginInfo> {
+    vec![netman_core::vpn_plugins::VpnPluginInfo {
         name: "openvpn".into(),
         service_type: "org.freedesktop.NetworkManager.openvpn".into(),
         label: "OpenVPN".into(),
@@ -15,7 +15,7 @@ pub(super) fn demo_vpn_plugins() -> Vec<libnetman::vpn_plugins::VpnPluginInfo> {
 }
 
 pub(super) fn demo_connections() -> Vec<ListItem> {
-    use libnetman::connection::{
+    use netman_core::connection::{
         ConnectionKind, Ip4Config, Ip6Config, VpnInfo, WifiInfo, WifiMode, WifiSecurity,
     };
 
@@ -122,12 +122,12 @@ pub(super) fn demo_connections() -> Vec<ListItem> {
         Connection {
             id: "Mobile Broadband".into(),
             uuid: "44444444-0000-0000-0000-000000000001".into(),
-            kind: ConnectionKind::Modem(libnetman::connection::ModemInfo {
+            kind: ConnectionKind::Modem(netman_core::connection::ModemInfo {
                 apn: Some("internet".into()),
                 operator_name: Some("Demo Mobile".into()),
                 operator_code: Some("00101".into()),
                 signal_quality: 78,
-                access_technology: libnetman::connection::AccessTechnology::Lte,
+                access_technology: netman_core::connection::AccessTechnology::Lte,
                 sim_locked: false,
             }),
             status: ConnectionStatus::Inactive,

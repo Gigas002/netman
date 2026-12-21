@@ -2,7 +2,7 @@
 
 //! The screen's dialogs and menus: what each holds while it is open.
 
-use libnetman::connection::WifiSecurity;
+use netman_core::connection::WifiSecurity;
 
 use super::TextInput;
 
@@ -240,7 +240,7 @@ impl AddConnectionMenu {
 /// VPN add sub-menu listing installed plugins plus import.
 pub struct VpnAddMenu {
     /// The installed VPN plugins.
-    pub plugins: Vec<libnetman::vpn_plugins::VpnPluginInfo>,
+    pub plugins: Vec<netman_core::vpn_plugins::VpnPluginInfo>,
     /// The highlighted entry: a plugin, or the import entry after them.
     pub selected: usize,
 }
@@ -277,7 +277,7 @@ impl VpnAddMenu {
 /// State for the VPN file import modal.
 pub struct VpnImportPrompt {
     /// The installed VPN plugins.
-    pub plugins: Vec<libnetman::vpn_plugins::VpnPluginInfo>,
+    pub plugins: Vec<netman_core::vpn_plugins::VpnPluginInfo>,
     /// The plugin that reads the file.
     pub selected_plugin: usize,
     /// The file's path typed so far.
@@ -290,7 +290,7 @@ pub struct VpnImportPrompt {
 
 impl VpnImportPrompt {
     /// An empty prompt with the first plugin selected.
-    pub fn new(plugins: Vec<libnetman::vpn_plugins::VpnPluginInfo>) -> Self {
+    pub fn new(plugins: Vec<netman_core::vpn_plugins::VpnPluginInfo>) -> Self {
         Self {
             plugins,
             selected_plugin: 0,

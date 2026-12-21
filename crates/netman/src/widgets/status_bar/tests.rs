@@ -1,4 +1,4 @@
-use libnetman::connection::NmState;
+use netman_core::connection::NmState;
 
 use super::props;
 use crate::screens::connections::ConnectionsScreen;

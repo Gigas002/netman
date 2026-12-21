@@ -10,7 +10,7 @@ use ratatui::{
     widgets::{Block, Borders, List, ListItem, ListState, StatefulWidget},
 };
 
-use libnetman::connection::{ConnectionKind, ConnectionStatus};
+use netman_core::connection::{ConnectionKind, ConnectionStatus};
 
 use netman_tui_ui::{atoms::heading, tokens::theme};
 
@@ -138,7 +138,7 @@ fn connection_disabled(screen: &ConnectionsScreen, kind: &ConnectionKind) -> boo
 }
 
 fn build_connection_row(
-    conn: &libnetman::connection::Connection,
+    conn: &netman_core::connection::Connection,
     screen: &ConnectionsScreen,
 ) -> Line<'static> {
     let disabled = connection_disabled(screen, &conn.kind);

@@ -29,5 +29,5 @@ pub mod nm;
 
 pub use error::Error;
 pub use network::{Network, NetworkEvent};
-/// The result of a `libnetman` call.
+/// The result of a `netman-core` call.
 pub type Result<T> = std::result::Result<T, Error>;

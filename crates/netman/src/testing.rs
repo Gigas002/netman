@@ -4,11 +4,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use libnetman::Error;
+use netman_core::Error;
 
 use crate::ui::events::{Events, Waiting, Wake};
-use libnetman::connection::{Connection, ConnectionProfile, NmState, WifiSecurity};
-use libnetman::network::{Call, Network};
+use netman_core::connection::{Connection, ConnectionProfile, NmState, WifiSecurity};
+use netman_core::network::{Call, Network};
 
 /// What the fake network holds and what it was asked.
 #[derive(Debug, Clone)]

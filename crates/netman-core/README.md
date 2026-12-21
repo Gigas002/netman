@@ -1,4 +1,4 @@
-# libnetman
+# netman-core
 
 netman's network library, without a terminal: the connections, devices and access points
 NetworkManager knows, the profiles the editor changes, the installed VPN plugins, and the

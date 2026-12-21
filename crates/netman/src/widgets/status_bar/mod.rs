@@ -7,7 +7,7 @@ use ratatui::{
     text::{Line, Span},
 };
 
-use libnetman::connection::{ConnectionStatus, NmState};
+use netman_core::connection::{ConnectionStatus, NmState};
 
 use netman_tui_ui::tokens::theme;
 
