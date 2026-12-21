@@ -6,6 +6,13 @@ All notable changes to `netman` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The crates moved into `crates/`, each in the folder of its name.
+- **Breaking**: `libnetman` is now `netman-core` (Rust path `netman_core`);
+  depend on `netman-core` instead.
+- Tags no longer publish to crates.io for now: a release is on GitHub only.
+
 ## [0.2.1] - 2026-12-18
 
 ### Added
